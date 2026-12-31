@@ -1,0 +1,16 @@
+# Inactive Cordis overlay example for a same-machine DeepSeek Harness Host. Don't apply automatically.
+- insert:
+    - id: recallleaf-local-memory
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: recallleaf_memory
+        transport: stdio
+        command: python
+        args: ["-m", "recallleaf.mcp"]
+        cwd: "REPLACE_WITH_ABSOLUTE_LOCAL_REPOSITORY"
+        expandTemplates: true
+        env:
+          RECALLLEAF_API_URL: "http://127.0.0.1:8765"
+          RECALLLEAF_AGENT_TOKEN: "${credential:RECALLLEAF_AGENT_TOKEN}"
+        failOnStartupError: false
+        toolLoading: on-demand

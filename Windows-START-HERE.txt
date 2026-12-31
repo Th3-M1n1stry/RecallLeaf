@@ -1,0 +1,36 @@
+续页 RecallLeaf 0.3.0 — Windows 快速开始
+=========================================
+
+1. 先将整个 RecallLeaf ZIP 完整解压到自己的文件夹。
+2. 已安装 Python 3.11 或更新版本？直接双击 Start-RecallLeaf.cmd。
+   如果能打开续页网页，就不需要再做其他配置。
+3. 如果提示缺少 Python，请任选以下一种方式：
+
+推荐：安装官方 Python（简单、也适用于 ARM64）
+------------------------------------------------
+  双击 Open-Official-Python.cmd，打开 Python 官网发行页。
+  选择适合电脑的 Windows 安装版，按官方安装程序完成安装。
+  安装时如提供 Add python.exe to PATH，可以勾选。
+  安装完成后，回到续页文件夹双击 Start-RecallLeaf.cmd。
+
+可选：Windows x64 无需安装 Python 的本地运行方式
+------------------------------------------------
+  自行在官网发行页下载 Windows embeddable package (64-bit)。
+  精确文件名：python-3.14.11-embed-amd64.zip
+  官网地址：https://www.python.org/downloads/release/python-31411/
+  直接下载：https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip
+  将这个 ZIP 放到续页程序文件夹（与 Start-RecallLeaf.cmd 同级），不要手工解压。
+  双击 Prepare-Local-Runtime.cmd，它会核验官方 SHA-256 和签名，再在本机准备运行文件。
+  准备成功后双击 Start-RecallLeaf.cmd。无需管理员权限。
+  该 ZIP 由您独立从 Python 官网取得，不在 RecallLeaf 的发布包内。
+  如果签名检查失败，不要跳过；也可选择上面的官方正常安装版。
+
+日常使用：
+  保留启动窗口；关闭网页后在窗口输入 o 再按回车可重开。
+  输入 q 再按回车关闭续页。
+  先在“隐私控制台”创建本机快照，再升级。退出后可双击 Restore-RecallLeaf.cmd，
+  按提示选择目标档案和快照，明确输入 RESTORE 后才执行。
+  删除程序文件夹不会删除默认本机档案；请妥善保留档案与备份。
+
+更多说明：Windows-使用说明.md
+

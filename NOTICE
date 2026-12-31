@@ -1,0 +1,13 @@
+RecallLeaf (续页)
+Copyright 2026 RecallLeaf Contributors
+
+This product includes software developed by the RecallLeaf Contributors.
+
+RecallLeaf is a local-first personal digital archive and cross-Agent long-term
+memory platform released under the Apache License, Version 2.0.
+
+Runtime dependencies:
+- RecallLeaf core runtime (local HTTP service, SQLite store, MCP stdio/HTTP
+  bridge, isolated cloud gateway, snapshot tool, and web UI) uses only the
+  Python 3.11+ standard library and zero third-party runtime packages.
+- No remote fonts, CDN scripts, or telemetry endpoints are bundled or contacted.

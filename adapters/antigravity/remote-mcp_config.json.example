@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "recallleaf_remote": {
+      "disabled": true,
+      "serverUrl": "https://REPLACE_WITH_YOUR_TLS_GATEWAY_HOST/mcp",
+      "headers": {
+        "Authorization": "Bearer ${RECALLLEAF_REMOTE_TOKEN}"
+      },
+      "enabledTools": ["memory_brief", "memory_search", "memory_read", "note_list", "note_read"]
+    }
+  }
+}

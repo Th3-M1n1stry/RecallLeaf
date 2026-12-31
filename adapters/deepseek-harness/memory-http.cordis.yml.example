@@ -1,0 +1,14 @@
+# Inactive Cordis overlay example for DeepSeek Harness over Streamable HTTP.
+# Point only to an owner-controlled HTTPS gateway (recallleaf.gateway) with a cloud_remote token.
+- insert:
+    - id: recallleaf-remote-memory
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: recallleaf_remote
+        transport: streamable-http
+        url: "https://REPLACE_WITH_YOUR_TLS_GATEWAY_HOST/mcp"
+        expandTemplates: true
+        headers:
+          Authorization: "Bearer ${credential:RECALLLEAF_REMOTE_TOKEN}"
+        failOnStartupError: false
+        toolLoading: on-demand

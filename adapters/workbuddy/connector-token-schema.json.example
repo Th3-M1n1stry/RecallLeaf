@@ -1,0 +1,19 @@
+{
+  "_note": "Inactive example for Tencent WorkBuddy Open Platform Connector (MCP + Skill, token auth mode). WorkBuddy Open Platform enforces one MCP Server per connector package. Never request or store an owner token here; use a dedicated cloud_remote Agent token with read-only grants by default.",
+  "authType": "token",
+  "fields": [
+    {
+      "key": "MNEMOSYNE_GATEWAY_URL",
+      "label": "Mnemosyne 独立网关地址（HTTPS /mcp）",
+      "type": "url",
+      "required": true,
+      "placeholder": "https://example.invalid/mcp"
+    },
+    {
+      "key": "MNEMOSYNE_REMOTE_AGENT_TOKEN",
+      "label": "Mnemosyne 独立 Agent 令牌（仅 cloud_remote）",
+      "type": "secret",
+      "required": true
+    }
+  ]
+}

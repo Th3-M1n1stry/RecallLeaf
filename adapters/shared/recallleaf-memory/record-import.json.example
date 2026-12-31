@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "title": "虚构古籍修复工坊随记",
+      "body": "合成演示文本：林溪记下今日试用桑皮纸补页的湿度手感，偏好简短直接的阶段回顾。",
+      "occurred_at": "2026-11-12",
+      "kind": "fact",
+      "tags": ["示例", "工坊"],
+      "provenance": {
+        "source_name": "synthetic-note-export",
+        "source_type": "md",
+        "external_id": "sample-0001"
+      }
+    }
+  ]
+}

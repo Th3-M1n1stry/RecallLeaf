@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite3-*
+*.db-*
+.env
+*.log
+dist/
+build/
+
+# Local user-obtained runtime and archives (do not redistribute)
+runtime/
+runtime-preparing/
+PORTABLE-WINDOWS-X64.txt
+python-*-embed-*.zip
+python-*-embed-*.zip.sigstore
+python-*-embed-*.zip.spdx.json

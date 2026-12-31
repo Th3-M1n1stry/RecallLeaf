@@ -1,0 +1,4 @@
+请先自行从 Python 官方页面下载 Windows embeddable package (64-bit)：
+https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip
+将下载的 python-3.14.11-embed-amd64.zip 放到本程序文件夹中（与 Start-RecallLeaf.cmd 同级），不要手工解压。
+然后再双击 Prepare-Local-Runtime.cmd。本程序不会自动联网下载安装。

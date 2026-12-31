@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-labelledby="title desc">
+<title id="title">RecallLeaf · 续页</title>
+<desc id="desc">Forest-green bookplate with an open book and three leaves. Local-first personal memory for the next conversation.</desc>
+<rect width="1280" height="380" rx="19" fill="#153c32"/>
+<path d="M698 0H1280V380H862C815 355 805 326 831 298C883 243 802 214 835 175C895 102 745 120 698 0Z" fill="#1d493b"/>
+<path d="M889 0H1280V380H1036C955 348 1011 304 955 270C897 234 961 207 958 173C951 115 909 88 889 0Z" fill="#255443"/>
+<g fill="none" stroke="#59816a" stroke-width="1" opacity=".48">
+<path d="M667 0C691 85 814 96 790 157S802 236 831 272S799 332 870 380M684 0C714 83 826 101 807 162S824 235 846 277S817 340 893 380M708 0C741 93 841 103 827 166S847 239 865 281S836 351 918 380"/>
+<path d="M1048 0C1052 62 1144 64 1147 122S1186 179 1280 168M1074 0C1085 59 1161 57 1171 115S1206 163 1280 151M1110 0C1125 51 1184 49 1193 104S1234 146 1280 133"/>
+</g>
+<g fill="#d6cb9f" stroke="#d6cb9f">
+<path d="M63 59H100" stroke-width="2"/><circle cx="111" cy="59" r="3" stroke="none"/>
+</g>
+<g font-family="Arial,Helvetica,sans-serif">
+<text x="127" y="64" fill="#e3ddb8" font-size="14" font-weight="600" letter-spacing="3">PERSONAL MEMORY LIBRARY</text>
+<text x="62" y="167" fill="#f7f3dd" font-family="Georgia,'Times New Roman',serif" font-size="88" letter-spacing="-3">RecallLeaf</text>
+<text x="66" y="228" fill="#f3f4df" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif" font-size="34" font-weight="500" letter-spacing="3">续页 · 记忆留在你手里</text>
+<text x="67" y="269" fill="#c4d8c4" font-size="24" letter-spacing=".2">Keep your memory. Choose what your AI sees.</text>
+<path d="M67 304H594" fill="none" stroke="#789781" opacity=".65"/>
+<text x="67" y="333" fill="#e1dfba" font-size="13" font-weight="600" letter-spacing="1.8">LOCAL-FIRST</text><circle cx="204" cy="329" r="2.4" fill="#aabc9f"/><text x="220" y="333" fill="#e1dfba" font-size="13" font-weight="600" letter-spacing="1.8">MCP</text><circle cx="278" cy="329" r="2.4" fill="#aabc9f"/><text x="293" y="333" fill="#e1dfba" font-size="13" font-weight="600" letter-spacing="1.8">OPEN SOURCE</text>
+</g>
+<g transform="translate(845 34)">
+<circle cx="186" cy="147" r="126" fill="none" stroke="#90ac84" opacity=".53"/>
+<circle cx="186" cy="147" r="113" fill="none" stroke="#90ac84" opacity=".25" stroke-dasharray="2 7"/>
+<path d="M34 218Q112 180 181 225Q240 170 335 191L328 242Q252 226 183 264Q111 227 52 255Z" fill="#c3ad74" stroke="#133c2d" stroke-width="3" stroke-linejoin="round"/>
+<path d="M32 208Q101 169 180 218Q244 163 335 182L328 228Q244 216 181 253Q106 217 48 244Z" fill="#e3d6af" stroke="#224e37" stroke-width="3" stroke-linejoin="round"/>
+<path d="M34 197Q104 162 177 211Q238 158 331 174L326 220Q246 210 180 244Q102 209 47 233Z" fill="#f5eccd" stroke="#315a41" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M177 212L180 243M58 203Q105 183 157 210M65 214Q108 199 152 218M205 211Q253 182 308 188M215 216Q253 193 299 195" fill="none" stroke="#b9ab81" stroke-width="2" stroke-linecap="round"/>
+<path d="M179 218Q168 150 215 69" fill="none" stroke="#cad197" stroke-width="5" stroke-linecap="round"/>
+<path d="M179 170Q139 173 107 117Q157 113 181 158Z" fill="#a9c098" stroke="#d4d9ab" stroke-width="1.8"/>
+<path d="M178 159Q149 139 120 125" fill="none" stroke="#477453" stroke-width="2"/>
+<path d="M182 138Q184 89 249 77Q232 129 182 138Z" fill="#82a883" stroke="#d1d4a1" stroke-width="2"/>
+<path d="M187 132Q214 108 237 86" fill="none" stroke="#3b6d4c" stroke-width="2"/>
+<path d="M204 88Q193 48 227 15Q245 58 204 88Z" fill="#e1d799" stroke="#e8deaf" stroke-width="1.7"/>
+<path d="M207 81Q218 59 226 30" fill="none" stroke="#878760" stroke-width="2"/>
+<path d="M235 253L256 245L255 274L244 270L235 278Z" fill="#a6ba8e"/>
+</g>
+</svg>

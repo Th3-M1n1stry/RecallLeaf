@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "recallleaf_memory": {
+      "disabled": true,
+      "command": "python",
+      "args": ["-m", "recallleaf.mcp"],
+      "cwd": "REPLACE_WITH_ABSOLUTE_LOCAL_REPOSITORY",
+      "env": {
+        "RECALLLEAF_API_URL": "http://127.0.0.1:8765"
+      },
+      "enabledTools": ["memory_brief", "memory_search", "memory_read", "note_list", "note_read"]
+    }
+  }
+}

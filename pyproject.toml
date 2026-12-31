@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recallleaf"
+version = "0.3.0"
+description = "RecallLeaf (续页): local-first personal digital archive and cross-Agent long-term memory bridge."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+keywords = ["memory", "archive", "privacy", "mcp", "local-first", "ai-agent"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.scripts]
+recallleaf = "recallleaf.__main__:main"
+recallleaf-mcp = "recallleaf.mcp:main"
+recallleaf-gateway = "recallleaf.gateway:main"
+recallleaf-import = "recallleaf.import_client:main"
+recallleaf-snapshot = "recallleaf.snapshot:main"
+
+[tool.setuptools.packages.find]
+include = ["recallleaf*", "public_memory*"]
+
+[tool.setuptools.package-data]
+public_memory = ["ui/*.html", "ui/*.css", "ui/*.js", "ui/*.cjs"]

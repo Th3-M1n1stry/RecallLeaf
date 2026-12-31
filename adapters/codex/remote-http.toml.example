@@ -1,0 +1,8 @@
+# Inactive example for Codex connecting to RecallLeaf isolated Streamable HTTP gateway.
+# Require HTTPS and a cloud_remote Agent (prefer a short-lived rl_st_... scoped token).
+[mcp_servers.recallleaf_remote]
+enabled = false
+url = "https://REPLACE_WITH_YOUR_TLS_GATEWAY_HOST/mcp"
+bearer_token_env_var = "RECALLLEAF_REMOTE_TOKEN"
+enabled_tools = ["memory_brief", "memory_search", "memory_read", "note_list", "note_read"]
+default_tools_approval_mode = "prompt"

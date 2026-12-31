@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1184 470" width="1184" height="470" role="img" aria-labelledby="t d">
+<title id="t">续页 · 从档案到授权节录的界面示意</title>
+<desc id="d">An illustrated interface, not a screenshot. Two fictional journal excerpts read in order. The owner selects one excerpt for one assistant; the source remains in the local archive.</desc>
+<rect width="1184" height="470" rx="18" fill="#eeeade"/>
+<rect x="24" y="25" width="1136" height="420" rx="16" fill="#faf8ee" stroke="#cecdb8"/>
+<path d="M24 41Q24 25 40 25H1144Q1160 25 1160 41V81H24Z" fill="#1f4838"/>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',Arial,sans-serif" fill="#254836">
+<path d="M51 43H68L73 48V63H51Z" fill="#ece6cb"/><path d="M56 58Q55 48 67 47Q67 57 56 58Z" fill="#558064"/>
+<text x="85" y="60" fill="#f0eed6" font-family="Georgia,serif" font-size="24">RecallLeaf</text>
+<text x="1098" y="58" text-anchor="end" fill="#d0dcc2" font-family="Arial,sans-serif" font-size="13" letter-spacing="2">FIELD NOTES  /  DEMO</text>
+<path d="M195 82V444" stroke="#d5d5c4"/>
+<text x="47" y="120" fill="#617763" font-size="13" letter-spacing="2">工作台</text>
+<text x="48" y="163" font-size="20">此刻</text>
+<rect x="37" y="184" width="145" height="45" rx="9" fill="#dce7d6"/>
+<rect x="37" y="195" width="3" height="22" rx="2" fill="#386747"/>
+<text x="49" y="213" font-size="20" font-weight="600">人生档案</text>
+<text x="48" y="268" font-size="20">Agent 手记</text><text x="48" y="319" font-size="20">记忆桥</text>
+<text x="48" y="369" font-size="20">隐私控制台</text>
+<text x="224" y="125" fill="#617763" font-size="14" letter-spacing="1">青杉手账  /  会话连读</text>
+<text x="222" y="173" font-size="35" font-weight="600">秋季号，接着读。</text>
+<rect x="222" y="197" width="532" height="86" rx="10" fill="#fffdf5" stroke="#d8dac9"/>
+<circle cx="252" cy="226" r="13" fill="#e3ebd9"/><text x="252" y="231" font-family="Arial,sans-serif" font-size="13" fill="#386344" text-anchor="middle">1</text>
+<text x="276" y="232" font-size="19" font-weight="600">版面节奏讨论</text>
+<text x="244" y="262" fill="#536755" font-size="16">行距宽松、留白充足。</text>
+<rect x="222" y="294" width="532" height="99" rx="10" fill="#fffdf5" stroke="#d8dac9"/>
+<circle cx="252" cy="323" r="13" fill="#e3ebd9"/><text x="252" y="328" font-family="Arial,sans-serif" font-size="13" fill="#386344" text-anchor="middle">2</text>
+<text x="276" y="329" font-size="19" font-weight="600">最终定稿决议</text>
+<text x="244" y="360" fill="#536755" font-size="16">秋季号精选 6 篇，十月中旬完成校样。</text>
+<rect x="781" y="107" width="350" height="288" rx="14" fill="#e8eddf" stroke="#c8d4bc"/>
+<text x="807" y="145" fill="#537555" font-size="13" letter-spacing="2">记忆桥  /  授权示意</text>
+<text x="806" y="182" font-size="27" font-weight="600">给助手看的那一段</text>
+<path d="M806 203H1104" stroke="#bbc9b3"/>
+<text x="807" y="239" fill="#667867" font-size="15">所选节录</text>
+<text x="806" y="274" font-size="18">「十月中旬完成校样。」</text>
+<text x="807" y="313" fill="#5d715c" font-size="15">原件仍留在本机档案。</text>
+<rect x="806" y="337" height="36" width="190" rx="18" fill="#365e44"/>
+<text x="902" y="360" font-size="15" fill="#f3f1de" text-anchor="middle">指定助手 · 只读此节录</text>
+<text x="224" y="422" fill="#5a705d" font-size="13">界面示意 · 虚构示例，不是实机截图</text>
+<text x="1128" y="422" fill="#62725e" font-family="Arial,sans-serif" font-size="12" text-anchor="end" letter-spacing="1">ILLUSTRATED PREVIEW  /  FICTIONAL DATA</text>
+</g>
+</svg>

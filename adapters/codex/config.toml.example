@@ -1,0 +1,14 @@
+# Inactive example. Copy/adapt only in an owner-controlled local Codex profile.
+[mcp_servers.recallleaf_memory]
+enabled = false
+command = "python"
+args = ["-m", "recallleaf.mcp"]
+cwd = "REPLACE_WITH_ABSOLUTE_LOCAL_REPOSITORY"
+env_vars = ["RECALLLEAF_AGENT_TOKEN"]
+# Default read-only orientation & on-demand retrieval; add note_list/note_read/note_write/note_edit
+# or memory_import only when the owner explicitly enables those permissions for this Agent.
+enabled_tools = ["memory_brief", "memory_search", "memory_read", "note_list", "note_read"]
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.recallleaf_memory.env]
+RECALLLEAF_API_URL = "http://127.0.0.1:8765"

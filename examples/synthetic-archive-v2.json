@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "title": "林澄的写作与协作偏好（虚构示例）",
+      "body": "沟通优先使用简洁中文；给建议时先列 2-3 个要点，避免过度堆砌技术缩写。",
+      "occurred_at": "2026-09-01",
+      "kind": "fact",
+      "tags": ["示例", "偏好", "写作"],
+      "provenance": {
+        "source_name": "青杉手账示例集",
+        "source_type": "export",
+        "external_id": "cedar-demo-pref-01",
+        "source_channel": "local-note",
+        "source_actor_alias": "林澄",
+        "source_conversation_ref": "cedar-pref-thread"
+      },
+      "continuity": {
+        "thread_key": "cedar-pref-thread",
+        "sequence_no": 1,
+        "continuity_state": "complete"
+      }
+    },
+    {
+      "title": "青杉手账秋季特辑：版面节奏讨论（1/2）",
+      "body": "林澄：秋季号想主打「暖纸森林」阅读体验，行距宽松、留白充足。\n砚青：赞同，避免堆砌无意义的指标看板，把重点留给正文与原件出处。",
+      "occurred_at": "2026-09-12",
+      "kind": "fact",
+      "tags": ["示例", "青杉手账", "设计"],
+      "provenance": {
+        "source_name": "青杉手账示例集",
+        "source_type": "chat",
+        "external_id": "cedar-demo-chat-01",
+        "source_channel": "editorial-room",
+        "source_actor_alias": "林澄",
+        "source_conversation_ref": "cedar-autumn-issue"
+      },
+      "continuity": {
+        "thread_key": "cedar-autumn-issue",
+        "sequence_no": 1,
+        "continuity_state": "complete"
+      }
+    },
+    {
+      "title": "青杉手账秋季特辑：最终定稿决议（2/2）",
+      "body": "确认秋季号精选 6 篇深度手账文章，统一采用暖纸白与森林绿视觉规范，并于十月中旬完成校样。",
+      "occurred_at": "2026-09-12",
+      "kind": "fact",
+      "tags": ["示例", "青杉手账", "决议"],
+      "provenance": {
+        "source_name": "青杉手账示例集",
+        "source_type": "chat",
+        "external_id": "cedar-demo-chat-02",
+        "source_channel": "editorial-room",
+        "source_actor_alias": "砚青",
+        "source_conversation_ref": "cedar-autumn-issue"
+      },
+      "continuity": {
+        "thread_key": "cedar-autumn-issue",
+        "sequence_no": 2,
+        "continuity_state": "complete"
+      }
+    }
+  ]
+}

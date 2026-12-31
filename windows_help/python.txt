@@ -1,0 +1,3 @@
+此公开包不包含 Python 或系统运行时。需要本机 Python 3.11 或以上版本。
+双击 Open-Official-Python.cmd 查看 Python 官方发布页，按 Windows-START-HERE.txt 任选正常安装版或手动下载官方免安装组件。
+本脚本不会自动下载、安装或接受许可条款。

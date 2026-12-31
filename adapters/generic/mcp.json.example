@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "recallleaf_memory": {
+      "command": "python",
+      "args": ["-m", "recallleaf.mcp"],
+      "cwd": "REPLACE_WITH_ABSOLUTE_LOCAL_REPOSITORY",
+      "env": {
+        "RECALLLEAF_API_URL": "http://127.0.0.1:8765",
+        "RECALLLEAF_AGENT_TOKEN": "REPLACE_WITH_SYNTHETIC_AGENT_TOKEN"
+      }
+    }
+  }
+}
