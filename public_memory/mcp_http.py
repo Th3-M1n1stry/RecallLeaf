@@ -26,6 +26,7 @@ from .mcp import (
     result,
     tool_result,
 )
+from . import __version__
 from .store import IdempotencyConflictError, SourceConflictError, _UNSET
 
 HTTP_MCP_VERSIONS = (
@@ -35,7 +36,7 @@ HTTP_MCP_VERSIONS = (
     "2025-11-25",
     "2026-07-28",
 )
-SERVER_INFO = {"name": "recallleaf-public-memory", "version": "0.3.0"}
+SERVER_INFO = {"name": "recallleaf-public-memory", "version": __version__}
 ALLOWED_HTTP_MCP_METHODS = frozenset(
     (
         "ping",

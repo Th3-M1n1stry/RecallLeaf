@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.4.0-beta] – Windows desktop and local web | 2026-12-31
+
+Test release, not a stable build. [Release notes, downloads and test coverage](RELEASE-NOTES-0.4.0.md).
+
+- Fixed Windows batch startup, including paths containing spaces. Starting again now targets the same desktop window rather than launching a second copy.
+- File selection now supports multiple files, and the preview button becomes available as soon as a batch is ready. Dropping more files onto the desktop shortcut stages file names without importing the original or replacing an unsaved edit.
+- An owner can preview exactly which active excerpts move to another assistant before confirming. Changing the selections or grants invalidates the previous preview; no credentials move.
+- Independent Windows component checks covered the desktop launcher, browser workflows and offline command-line restore. The final combined distribution has not had a complete end-to-end run. Current-version external hosts, other desktop platforms and the independent security assessment remain unverified.
+
+### Lightweight Local Desktop Client & System Tray
+- Added zero-mandatory-dependency desktop shell (`public_memory/desktop.py`,
+  `recallleaf/desktop.py`) sharing the exact same local archive core and UI with
+  lightweight web mode: optional `pywebview` native window -> Edge/Chrome `--app`
+  isolated `desktop-profile` window -> default browser fallback (`headless` for CI).
+- Added native Windows Win32 `ctypes` `Shell_NotifyIconW` system tray
+  (`public_memory/desktop_tray.py`, with optional `pystray` and testable headless
+  backends) supporting Open Window, Open Web, Kill-Switch toggle, 1-click Snapshot,
+  Open Data Folder, and Safe Quit.
+- Added pure-stdlib deterministic forest-green turned-page/leaf PNG + multi-size
+  `.ico` generator (`public_memory/desktop_icon.py`) and `/favicon.ico` serving
+  with zero binary files committed in source.
+- Added single-instance `0600` `.recallleaf-desktop-<port>.json` wake nonce
+  (`POST /desktop/wake`), `POST /owner/desktop/action`, and on-demand
+  `GET /owner/desktop/info` (keeping `/owner/state` free of full local paths).
+- Added `Start-RecallLeaf-Desktop.cmd`, `Start-RecallLeaf-Web.cmd`, and
+  `Create-Desktop-Shortcut.cmd`, updated `Run-RecallLeaf.py` and
+  `start-recallleaf.sh`, and persisted `close_behavior` (`tray`|`exit`) in SQLite.
+
+### Drag-and-Drop Universal Import, Long-Archive Reading, Offline GUI Restore & Handoff
+- Added drag-and-drop single/batch import zone, OS-dropped file safe staging banner,
+  and 1-click「复制给 AI 助手整理指令」prompt while preserving strict separation of
+  originals, personal facts, and AI notes.
+- Upgraded archive search & long-thread reading with multi-term safe `<mark>`
+  highlighting, date sorting, `/` search shortcut, in-thread search, sidebar TOC,
+  persisted `reader_font_size` (`normal`|`large`), and pinned `reading_bookmarks`.
+- Added forest-green Tkinter offline graphical snapshot restore wizard
+  (`public_memory/restore_gui.py`, automatic CLI fallback) delegating to canonical
+  `public_memory/snapshot.py restore --archive-id ... --yes`, plus desktop verified
+  shutdown-and-handoff and `GET`/`POST /owner/snapshots/verify`.
+- Added cross-Agent grant handoff (`POST /owner/agents/handoff-grants`, dry-run +
+  apply, strictly skipping `sensitive_exclude`/`explicit_deny` and never copying
+  tokens) and Privacy Console「助手视角透视镜」.
+- Preserved `SCHEMA_VERSION = 8` for seamless compatibility with `v0.3.0-beta` DBs.
+
 ## 0.3.0 Windows release-preparation (packaging only)
 
 - Improved Windows launch, localized errors, and local setup from an independently downloaded official Python ZIP; public package contains no binary runtime.

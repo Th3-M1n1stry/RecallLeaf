@@ -149,7 +149,7 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
     # Fix 1 (P1): Exclusive loopback bind & 10013 friendly exit
     # ------------------------------------------------------------------
     def test_exclusive_bind_configures_windows_socket_option(self):
-        self.assertEqual(PUBLIC_VERSION, "0.3.0")
+        self.assertEqual(PUBLIC_VERSION, "0.4.0")
         self.assertEqual(MemoryHTTPServer.allow_reuse_address, os.name != "nt")
         self.assertEqual(CloudAgentGatewayServer.allow_reuse_address, os.name != "nt")
 
@@ -454,7 +454,7 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
                     responses = [json.loads(line) for line in mcp_proc.stdout.splitlines() if line.strip()]
                     self.assertEqual(len(responses), 3)
                     self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "recallleaf-public-memory")
-                    self.assertEqual(responses[0]["result"]["serverInfo"]["version"], "0.3.0")
+                    self.assertEqual(responses[0]["result"]["serverInfo"]["version"], "0.4.0")
                     self.assertEqual(len(responses[1]["result"]["tools"]), 8)
                     brief_text = responses[2]["result"]["content"][0]["text"]
                     self.assertIn("正在修补宋版书页", brief_text)

@@ -1709,6 +1709,7 @@ class MemoryStore:
             "gateway.access",
             "agent.mcp",
             "agent.rate_limited",
+            "desktop.wake",
             "snapshot.create",
             "snapshot.verify",
             "snapshot.restore_cmd",
@@ -6422,35 +6423,295 @@ class MemoryStore:
         return res
 
     def get_ui_preferences(self):
-        """Read theme & onboarding preferences from SQLite (zero browser storage)."""
+        """Read theme, desktop close behavior, reader font size & bookmarks from SQLite (zero browser storage)."""
         with self._connect() as db:
-            trow = db.execute("SELECT value FROM settings WHERE key='ui_theme'").fetchone()
-            orow = db.execute("SELECT value FROM settings WHERE key='ui_onboarding_dismissed'").fetchone()
-        theme = trow["value"] if (trow and trow["value"] in THEME_MODES) else "system"
+            rows = {
+                row["key"]: row["value"]
+                for row in db.execute(
+                    "SELECT key, value FROM settings WHERE key IN "
+                    "('ui_theme','ui_onboarding_dismissed','desktop_close_behavior','ui_reader_font_size','ui_reading_bookmarks')"
+                ).fetchall()
+            }
+        theme = rows.get("ui_theme") if rows.get("ui_theme") in THEME_MODES else "system"
+        close_behavior = rows.get("desktop_close_behavior")
+        if close_behavior not in ("tray", "exit"):
+            close_behavior = "tray"
+        reader_font_size = rows.get("ui_reader_font_size")
+        if reader_font_size not in ("normal", "large"):
+            reader_font_size = "normal"
+        bookmarks = []
+        raw_bm = rows.get("ui_reading_bookmarks")
+        if raw_bm:
+            try:
+                parsed = json.loads(raw_bm)
+                if isinstance(parsed, list):
+                    for item in parsed[:12]:
+                        if isinstance(item, dict) and isinstance(item.get("thread_key"), str):
+                            title_val = str(item.get("title") or "")[:160]
+                            label_val = str(item.get("label") or title_val or item["thread_key"])[:160]
+                            raw_sf = item.get("source_filter")
+                            clean_sf = None
+                            if isinstance(raw_sf, dict):
+                                clean_sf = {
+                                    k: str(raw_sf[k])[:160]
+                                    for k in ("source_name", "source_type", "source_channel", "source_conversation_ref")
+                                    if raw_sf.get(k) is not None
+                                }
+                            bookmarks.append(
+                                {
+                                    "thread_key": item["thread_key"][:160],
+                                    "title": title_val,
+                                    "label": label_val,
+                                    "record_id": str(item.get("record_id") or "")[:100],
+                                    "offset": max(0, int(item.get("offset") or 0)),
+                                    "source_filter": clean_sf,
+                                    "updated_at": str(item.get("updated_at") or "")[:40],
+                                }
+                            )
+            except (ValueError, TypeError):
+                bookmarks = []
         return {
             "theme": theme,
-            "onboarding_dismissed": orow is not None and orow["value"] == "1",
+            "onboarding_dismissed": rows.get("ui_onboarding_dismissed") == "1",
+            "close_behavior": close_behavior,
+            "reader_font_size": reader_font_size,
+            "reading_bookmarks": bookmarks,
         }
 
-    def set_ui_preferences(self, *, theme=None, onboarding_dismissed=None):
+    def set_ui_preferences(
+        self,
+        *,
+        theme=None,
+        onboarding_dismissed=None,
+        close_behavior=None,
+        reader_font_size=None,
+        reading_bookmarks=None,
+    ):
         now = _now()
         if theme is not None and theme not in THEME_MODES:
             raise ValueError("theme must be system, light, or dark")
         if onboarding_dismissed is not None and type(onboarding_dismissed) is not bool:
             raise ValueError("onboarding_dismissed must be a boolean")
-        with self._transaction() as db:
-            if theme is not None:
-                db.execute(
-                    "INSERT INTO settings(key,value,updated_at) VALUES('ui_theme',?,?) "
-                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
-                    (theme, now),
+        if close_behavior is not None and close_behavior not in ("tray", "exit"):
+            raise ValueError("close_behavior must be tray or exit")
+        if reader_font_size is not None and reader_font_size not in ("normal", "large"):
+            raise ValueError("reader_font_size must be normal or large")
+        cleaned_bookmarks = None
+        if reading_bookmarks is not None:
+            if not isinstance(reading_bookmarks, list) or len(reading_bookmarks) > 12:
+                raise ValueError("reading_bookmarks must be a list of at most 12 items")
+            cleaned_bookmarks = []
+            seen_keys = set()
+            for item in reading_bookmarks:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid reading bookmark")
+                tk = _checked(item.get("thread_key", ""), 160, "thread_key")
+                if tk in seen_keys:
+                    continue
+                seen_keys.add(tk)
+                title = _checked(item.get("title") or item.get("label") or "", 160, "title", empty=True)
+                label_val = _checked(item.get("label") or item.get("title") or "", 160, "label", empty=True)
+                rid = _checked(item.get("record_id", ""), 100, "record_id", empty=True)
+                offset = item.get("offset", 0)
+                if type(offset) is not int or offset < 0 or offset > 100_000:
+                    raise ValueError("invalid bookmark offset")
+                raw_sf = item.get("source_filter")
+                clean_sf = None
+                if raw_sf is not None:
+                    if not isinstance(raw_sf, dict):
+                        raise ValueError("invalid bookmark source_filter")
+                    clean_sf = {}
+                    for sfk in ("source_name", "source_type", "source_channel", "source_conversation_ref"):
+                        sfv = raw_sf.get(sfk)
+                        if sfv is not None:
+                            clean_sf[sfk] = _checked(sfv, 160, sfk, empty=True)
+                updated = _checked(item.get("updated_at", now), 40, "updated_at", empty=True) or now
+                cleaned_bookmarks.append(
+                    {
+                        "thread_key": tk,
+                        "title": title,
+                        "label": label_val or title or tk,
+                        "record_id": rid,
+                        "offset": offset,
+                        "source_filter": clean_sf,
+                        "updated_at": updated,
+                    }
                 )
+        with self._transaction() as db:
+            updates = []
+            if theme is not None:
+                updates.append(("ui_theme", theme))
             if onboarding_dismissed is not None:
+                updates.append(("ui_onboarding_dismissed", "1" if onboarding_dismissed else "0"))
+            if close_behavior is not None:
+                updates.append(("desktop_close_behavior", close_behavior))
+            if reader_font_size is not None:
+                updates.append(("ui_reader_font_size", reader_font_size))
+            if cleaned_bookmarks is not None:
+                updates.append(("ui_reading_bookmarks", json.dumps(cleaned_bookmarks, ensure_ascii=False)))
+            for key, val in updates:
                 db.execute(
-                    "INSERT INTO settings(key,value,updated_at) VALUES('ui_onboarding_dismissed',?,?) "
+                    "INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
-                    ("1" if onboarding_dismissed else "0", now),
+                    (key, val, now),
                 )
             self._audit(db, "ui.preferences")
         return self.get_ui_preferences()
+
+    def handoff_agent_grants(
+        self,
+        source_agent_id,
+        target_agent_id,
+        *,
+        record_ids=None,
+        dry_run=False,
+        preview_id=None,
+    ):
+        """Owner-confirmed Switch-AI handoff: copy approved excerpts from one agent to another.
+
+        Never copies or shares tokens, never touches unapproved records, and always
+        skips records protected by sensitive_exclude or explicit_deny overrides.
+        """
+        if type(dry_run) is not bool:
+            raise ValueError("dry_run must be a boolean")
+        if source_agent_id == target_agent_id:
+            raise ValueError("source and target agents must differ")
+        filter_ids = None
+        if record_ids is not None:
+            if not isinstance(record_ids, list) or len(record_ids) > 200:
+                raise ValueError("invalid record_ids")
+            filter_ids = {str(rid) for rid in record_ids if isinstance(rid, str) and rid}
+        with self._transaction() as db:
+            src_agent = db.execute(
+                "SELECT id, name, trust_zone FROM agents WHERE id=? AND revoked_at IS NULL", (source_agent_id,)
+            ).fetchone()
+            if src_agent is None:
+                raise KeyError("source agent not found")
+            dst_agent = db.execute(
+                "SELECT id, name, trust_zone FROM agents WHERE id=? AND revoked_at IS NULL", (target_agent_id,)
+            ).fetchone()
+            if dst_agent is None:
+                raise KeyError("active target agent not found")
+            rows = db.execute(
+                "SELECT g.id AS source_grant_id, g.record_id, g.record_version, g.excerpt, g.expires_at, g.purpose, "
+                "g.citation_label, g.share_time_bucket, g.brief_slot, g.brief_priority, r.title, r.version AS cur_version "
+                "FROM grants g JOIN records r ON r.id = g.record_id "
+                "WHERE g.agent_id=? ORDER BY g.created_at DESC",
+                (source_agent_id,),
+            ).fetchall()
+            protected_rows = db.execute(
+                "SELECT record_id, agent_id, override_mode FROM record_privacy_overrides "
+                "WHERE override_mode IN ('sensitive_exclude','explicit_deny')"
+            ).fetchall()
+            protected_map = {}
+            for r in protected_rows:
+                mode = r["override_mode"]
+                ov_agent = r["agent_id"]
+                if mode == "sensitive_exclude":
+                    protected_map[r["record_id"]] = "sensitive_exclude"
+                elif mode == "explicit_deny" and ov_agent in (None, "", source_agent_id, target_agent_id):
+                    protected_map.setdefault(r["record_id"], "explicit_deny")
+            existing_dst = {
+                r["record_id"]
+                for r in db.execute(
+                    "SELECT record_id FROM grants WHERE agent_id=?", (target_agent_id,)
+                ).fetchall()
+            }
+            now = _now()
+            eligible = []
+            skipped_protected = []
+            skipped_existing = []
+            skipped_other = []
+            for row in rows:
+                rid = row["record_id"]
+                if filter_ids is not None and rid not in filter_ids:
+                    continue
+                if row["record_version"] != row["cur_version"]:
+                    skipped_other.append({"record_id": rid, "title": row["title"], "reason": "stale_version"})
+                    continue
+                if row["expires_at"] and row["expires_at"] <= now:
+                    skipped_other.append({"record_id": rid, "title": row["title"], "reason": "expired"})
+                    continue
+                if rid in protected_map:
+                    skipped_protected.append({"record_id": rid, "title": row["title"], "reason": protected_map[rid]})
+                    continue
+                if rid in existing_dst:
+                    skipped_existing.append({"record_id": rid, "title": row["title"], "reason": "already_granted"})
+                    continue
+                eligible.append(row)
+            # Bind the owner's confirmation to the exact previewed grants and target.
+            # Recompute inside the same transaction as the insert. This is a revision
+            # fingerprint for the owner endpoint, not an authentication credential.
+            preview_state = [dict(src_agent), dict(dst_agent),
+                             [dict(row) for row in sorted(eligible, key=lambda r: r["source_grant_id"])]]
+            current_preview = hashlib.sha256(json.dumps(
+                preview_state, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")).hexdigest()
+            copied_ids = []
+            if not dry_run:
+                if not isinstance(preview_id, str) or preview_id != current_preview:
+                    raise ValueError("交接范围已变化或尚未预览，请重新预览后确认。")
+                for row in eligible:
+                    gid = _id()
+                    db.execute(
+                        "INSERT INTO grants(id,agent_id,record_id,record_version,excerpt,created_at,"
+                        "expires_at,purpose,citation_label,share_time_bucket,brief_slot,brief_priority) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (
+                            gid,
+                            target_agent_id,
+                            row["record_id"],
+                            row["record_version"],
+                            row["excerpt"],
+                            now,
+                            row["expires_at"],
+                            row["purpose"],
+                            row["citation_label"],
+                            row["share_time_bucket"],
+                            row["brief_slot"],
+                            row["brief_priority"],
+                        ),
+                    )
+                    copied_ids.append(row["record_id"])
+                self._audit(db, "grant.handoff", agent_id=target_agent_id)
+        item_status = "would_create" if dry_run else "created"
+        all_items = [
+            {
+                "record_id": r["record_id"],
+                "title": r["title"],
+                "brief_slot": r["brief_slot"] or "",
+                "excerpt": r["excerpt"],
+                "expires_at": r["expires_at"],
+                "status": item_status,
+                "reason": "",
+            }
+            for r in eligible
+        ] + [
+            {
+                "record_id": s_item["record_id"],
+                "title": s_item["title"],
+                "brief_slot": "",
+                "status": "skipped",
+                "reason": s_item["reason"],
+            }
+            for s_item in (skipped_protected + skipped_existing + skipped_other)
+        ]
+        skipped_total = len(skipped_protected) + len(skipped_existing) + len(skipped_other)
+        return {
+            "dry_run": dry_run,
+            "source_agent_id": source_agent_id,
+            "source_agent_name": src_agent["name"],
+            "preview_id": current_preview,
+            "target_agent_id": target_agent_id,
+            "target_agent_name": dst_agent["name"],
+            "created_count": len(eligible) if dry_run else len(copied_ids),
+            "skipped_count": skipped_total,
+            "eligible_count": len(eligible),
+            "copied_count": len(copied_ids) if not dry_run else 0,
+            "copied_record_ids": copied_ids if not dry_run else [r["record_id"] for r in eligible],
+            "skipped_protected_count": len(skipped_protected),
+            "skipped_existing_count": len(skipped_existing),
+            "items": all_items,
+        }
+
 

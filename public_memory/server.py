@@ -353,7 +353,14 @@ class MemoryHTTPServer(ThreadingHTTPServer):
         _configure_exclusive_bind(self.socket)
         super().server_bind()
 
-    def __init__(self, path: Path, port: int = 0, *, owner_token: str | None = None):
+    def __init__(
+        self,
+        path: Path,
+        port: int = 0,
+        *,
+        owner_token: str | None = None,
+        desktop_hooks: dict | None = None,
+    ):
         self._db_service_lock = None
         super().__init__(("127.0.0.1", port), RequestHandler)
         self.db_path = Path(path)
@@ -367,6 +374,15 @@ class MemoryHTTPServer(ThreadingHTTPServer):
         self.owner_token = owner_token or secrets.token_urlsafe(32)
         self.store_lock = RLock()
         self.rate_limiter = SlidingWindowRateLimiter(window_seconds=60.0)
+        self.desktop_hooks = dict(desktop_hooks) if isinstance(desktop_hooks, dict) else {}
+        self._favicon_bytes = None
+
+    def favicon_bytes(self) -> bytes:
+        if self._favicon_bytes is None:
+            from .desktop_icon import build_recallleaf_ico
+
+            self._favicon_bytes = build_recallleaf_ico()
+        return self._favicon_bytes
 
     @property
     def base_url(self):
@@ -523,6 +539,41 @@ class RequestHandler(BaseHTTPRequestHandler):
             raise BadRequest("expected an object")
         return value
 
+    def _desktop_info(self, *, include_paths: bool = False):
+        hooks = getattr(self.server, "desktop_hooks", None) or {}
+        fn = hooks.get("info")
+        if callable(fn):
+            try:
+                info = dict(fn(include_paths=include_paths))
+            except TypeError:
+                info = dict(fn())
+            if not include_paths:
+                info.pop("db_path", None)
+                info.pop("data_dir", None)
+                info.pop("staged_import_files", None)
+            info.setdefault("active", bool(info.get("desktop_mode", False)))
+            info.setdefault("restore_wizard_available", bool(info.get("active", False)))
+            info.setdefault("staged_imports", 0)
+            return info
+        prefs = self.server.store.get_ui_preferences()
+        info = {
+            "active": False,
+            "desktop_mode": False,
+            "version": __version__,
+            "window_backend": "browser",
+            "tray_active": False,
+            "tray_backend": "none",
+            "close_behavior": prefs.get("close_behavior", "tray"),
+            "restore_wizard_available": False,
+            "staged_imports": 0,
+        }
+        if include_paths:
+            dbp = self.server.db_path.resolve()
+            info["db_path"] = str(dbp)
+            info["data_dir"] = str(dbp.parent)
+            info["staged_import_files"] = []
+        return info
+
     def _state(self):
         s = self.server.store
         dbp = self.server.db_path
@@ -552,6 +603,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             "batch_privacy_ops": s.list_batch_privacy_ops(limit=15),
             "web_sync": s.get_web_sync_config(),
             "ui_preferences": s.get_ui_preferences(),
+            "desktop": self._desktop_info(include_paths=False),
             "runtime": {
                 "version": __version__,
                 "schema_version": SCHEMA_VERSION,
@@ -565,7 +617,15 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _get(self, route):
         s = self.server.store
-        if route.path in ASSETS and not route.query:
+        if route.path == "/favicon.ico" and not route.query:
+            payload = self.server.favicon_bytes()
+            self.send_response(200)
+            self._headers("image/x-icon", len(payload))
+            self.wfile.write(payload)
+            return None
+        if route.path in ASSETS and (
+            not route.query or (route.path == "/" and route.query == "desktop=1")
+        ):
             name, content_type = ASSETS[route.path]
             candidate = UI_DIR / name
             if not candidate.is_file():
@@ -588,6 +648,19 @@ class RequestHandler(BaseHTTPRequestHandler):
         if route.path == "/owner/state" and not route.query:
             self._owner()
             return self._state()
+        if route.path == "/owner/desktop/info" and not route.query:
+            self._owner()
+            return self._desktop_info(include_paths=True)
+        if route.path == "/owner/snapshots/verify":
+            self._owner()
+            query = parse_qs(route.query, keep_blank_values=False, max_num_fields=2)
+            if any(k != "id" or len(v) != 1 for k, v in query.items()) or "id" not in query:
+                raise BadRequest("invalid query")
+            snap_id = query["id"][0]
+            aid = s.get_archive_id()
+            report = verify_snapshot(self.server.db_path, snap_id, expected_archive_id=aid)
+            s.record_security_event("snapshot.verify", outcome="ok" if report.get("ok") else "failed")
+            return report
         if route.path == "/owner/threads" and not route.query:
             self._owner()
             return {"threads": s.list_threads()}
@@ -844,6 +917,24 @@ class RequestHandler(BaseHTTPRequestHandler):
         if route.query:
             raise NotFound
         s = self.server.store
+        if route.path == "/desktop/wake":
+            hooks = getattr(self.server, "desktop_hooks", None) or {}
+            verify_fn = hooks.get("verify_wake")
+            wake_fn = hooks.get("wake")
+            if not callable(verify_fn) or not callable(wake_fn):
+                raise NotFound
+            if not verify_fn(self.headers.get("X-RecallLeaf-Wake")):
+                s.record_security_event("desktop.wake", outcome="denied")
+                raise PermissionError("invalid desktop wake token")
+            b = self._body()
+            raw_files = b.get("import_files")
+            if raw_files is not None and (
+                not isinstance(raw_files, list)
+                or len(raw_files) > 12
+                or any(not isinstance(item, str) for item in raw_files)
+            ):
+                raise BadRequest("invalid import_files")
+            return wake_fn(import_files=raw_files or [])
         if route.path == "/mcp":
             try:
                 token = self._agent()
@@ -1304,6 +1395,46 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return s.set_ui_preferences(
                     theme=_optional_string(b, "theme"),
                     onboarding_dismissed=b.get("onboarding_dismissed"),
+                    close_behavior=_optional_string(b, "close_behavior"),
+                    reader_font_size=_optional_string(b, "reader_font_size"),
+                    reading_bookmarks=b.get("reading_bookmarks"),
+                )
+            case "/owner/desktop/action":
+                act = _string(b, "action")
+                hooks = getattr(self.server, "desktop_hooks", None) or {}
+                if act == "consume_staged_imports":
+                    fn = hooks.get("consume_staged_imports")
+                    return {"files": fn() if callable(fn) else []}
+                if act == "open_data_folder" and not callable(hooks.get("action")):
+                    from .desktop import open_folder_in_file_manager
+
+                    data_dir = self.server.db_path.resolve().parent
+                    return {
+                        "ok": True,
+                        "action": "open_data_folder",
+                        "opened": open_folder_in_file_manager(data_dir),
+                        "data_dir": str(data_dir),
+                    }
+                action_fn = hooks.get("action")
+                if not callable(action_fn):
+                    raise BadRequest("desktop shell not active")
+                return action_fn(act, b)
+            case "/owner/agents/handoff-grants":
+                dry_run = b.get("dry_run", False)
+                if type(dry_run) is not bool:
+                    raise BadRequest("dry_run must be a boolean")
+                rec_ids = b.get("record_ids")
+                if rec_ids is not None and (
+                    not isinstance(rec_ids, list)
+                    or any(not isinstance(r, str) for r in rec_ids)
+                ):
+                    raise BadRequest("invalid record_ids")
+                return s.handoff_agent_grants(
+                    _string(b, "source_agent_id"),
+                    _string(b, "target_agent_id"),
+                    record_ids=rec_ids,
+                    dry_run=dry_run,
+                    preview_id=b.get("preview_id"),
                 )
             case "/owner/notes/delete":
                 s.delete_note(_string(b, "id"))

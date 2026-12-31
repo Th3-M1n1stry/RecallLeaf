@@ -24,10 +24,13 @@
       <button data-view="privacy">隐私控制台</button>
     </nav>
     <div class="session">
+      <span id="desktopBadge" class="tag desktop-badge" hidden>桌面端</span>
       <button id="themeCycle" class="quiet theme-btn" type="button" title="切换外观主题（保存到本机档案库，不写入浏览器存储）"><span id="themeIcon" aria-hidden="true"></span><span id="themeLabel" class="theme-label">跟随系统</span></button>
       <span id="sessionState" class="state">尚未连接</span>
+      <button id="desktopOpenWeb" class="quiet" type="button" hidden title="在默认浏览器中同步打开同一份本机档案">网页打开</button>
       <button id="refresh" class="quiet" type="button" disabled>刷新</button>
       <button id="lock" class="quiet" type="button" disabled>锁定</button>
+      <button id="desktopExitBtn" class="quiet" type="button" hidden title="安全停止本机服务并退出桌面端">安全退出</button>
     </div>
   </header>
   <main>
@@ -40,8 +43,9 @@
       <div id="lockLogoMount" class="lock-mark" aria-hidden="true"></div>
       <p class="eyebrow">本机私密会话已锁定</p>
       <h1>怎么重新打开管理页？</h1>
-      <p>为了保护你的隐私，管理钥匙只保存在当前标签页内存中，刷新或关闭页面后会自动锁定。</p>
-      <p><strong>免重启重新打开：</strong>回到刚刚启动续页的终端小窗，输入字母 <strong>o</strong> 再按回车，浏览器就会自动打开一个新的已连接页面（不会重启服务，也不会断开已连接的 AI 助手）。</p>
+      <p>为了保护你的隐私，管理钥匙只保存在当前窗口内存中，刷新或关闭页面后会自动锁定。</p>
+      <p id="lockedDesktopHint" hidden><strong>桌面端一键恢复：</strong>点击任务栏右下角系统托盘里的「续页」绿叶图标，选择「打开续页窗口」即可免重启直接重新打开。</p>
+      <p><strong>终端免重启重新打开：</strong>回到刚刚启动续页的终端小窗，输入字母 <strong>o</strong> 再按回车，浏览器就会自动打开一个新的已连接页面（不会重启服务，也不会断开已连接的 AI 助手）。</p>
     </section>
     <div id="workspace" hidden>
       <section id="home" class="view">
@@ -203,9 +207,33 @@
           <button id="continueReadingBtn" class="primary" type="button" data-operation="true">继续连读</button>
         </div>
 
+        <div id="bookmarksBar" class="bookmarks-bar sheet" hidden>
+          <div class="section-title compact-title">
+            <strong>我的长档案书签</strong>
+            <span class="hint">点按直接续读，保存在本机档案库</span>
+          </div>
+          <div id="bookmarksList" class="quick-chips"></div>
+        </div>
+
         <section class="sheet import-panel">
-          <h2>导入本机文件</h2>
-          <p>只处理你亲自选择的一份文件（最大 8 MiB），不会扫描电脑上的其他文件。普通文档或照片选「原件保存」即可完整存档；纯文字笔记选「读取 UTF-8 纯文本」；已整理的批量记录选「标准 JSON」。</p>
+          <div class="section-title">
+            <div>
+              <h2>拖放或选择导入本机文件</h2>
+              <p class="fine">支持把文件直接拖进下方虚线框，或点选单份/多份文件（单文件最大 8 MiB，绝不扫描电脑其他目录）。原件与事实记录、AI 整理手记严格分离。</p>
+            </div>
+            <button id="copyAgentOrganizePrompt" type="button" class="quiet" title="复制一段通用整理说明，交给你自己的 AI 助手把杂乱聊天或文档整理为续页标准 JSON">复制给 AI 助手整理指令</button>
+          </div>
+          <div id="osDroppedBanner" class="demo-strip" hidden>
+            <div>
+              <strong>检测到拖放到桌面启动图标的本机文件</strong>
+              <p id="osDroppedText" class="fine"></p>
+            </div>
+            <button id="dismissOsDropped" type="button" class="quiet mini-btn">知道了</button>
+          </div>
+          <div id="importDropzone" class="dropzone" tabindex="0" role="region" aria-label="拖放文件导入区域">
+            <strong id="dropzoneTitle">将任意文件拖放到这里，或点击下方按钮选择</strong>
+            <p class="fine">• 普通文档/照片/PDF → 选「原件保存」（完整存证，不解析）<br>• 纯文字/Markdown 笔记 → 选「读取 UTF-8 纯文本」<br>• 由你自己的 AI 助手整理好的批量记录 → 选「标准 JSON（版本 1）」</p>
+          </div>
           <form id="importForm">
             <label for="importMode">明确选择导入方式</label>
             <select id="importMode">
@@ -220,9 +248,19 @@
               <div class="actions"><button id="copyImportSchema" type="button" class="quiet">复制标准 JSON 示例</button></div>
               <p class="fine">1–100 条，title/body 必填。occurred_at、kind（fact/reflection/agent_inferred）、tags、provenance（含可选 source_channel/source_actor_alias/source_conversation_ref）、continuity（thread_key/sequence_no/continuity_state/gap_note）与 evidence（original_record_id/original_sha256/locator/source_quote）均可选。source_type: md、txt、chat、export、other。</p>
             </details>
-            <label for="importFile">选择一份原件</label>
-            <input id="importFile" type="file" required>
+            <label for="importFile">选择一份或多份原件（多选时自动进入下方待导入队列）</label>
+            <input id="importFile" type="file" multiple required>
             <p id="fileInfo" class="fine">尚未选择文件。</p>
+            <div id="stagedFilesBox" class="staged-files-box" hidden>
+              <div class="section-title compact-title">
+                <strong id="stagedFilesHeading">待批量导入队列（0 份）</strong>
+                <div class="inline-actions">
+                  <button id="clearStagedFiles" type="button" class="quiet mini-btn">清空队列</button>
+                  <button id="importStagedBatch" type="button" class="primary mini-btn" data-operation="true">预览并导入队列</button>
+                </div>
+              </div>
+              <ul id="stagedFilesList" class="staged-files-list"></ul>
+            </div>
             <div class="actions"><button id="importSubmit" type="submit" class="primary" disabled>预览并导入</button></div>
           </form>
         </section>
@@ -242,8 +280,8 @@
         <div class="sheet filter">
           <div class="filter-bar">
             <div class="filter-search">
-              <label for="search">在本机搜索记录</label>
-              <input type="search" id="search" maxlength="256" placeholder="搜标题、内容、文件夹、参与人或标签">
+              <label for="search">在本机搜索记录 <span class="hint">按 / 快捷键聚焦</span></label>
+              <input type="search" id="search" maxlength="256" placeholder="搜标题、内容、文件夹、参与人或标签（支持空格多词）">
             </div>
             <div class="filter-controls">
               <label for="archiveFilter">筛选</label>
@@ -258,6 +296,11 @@
               </select>
               <select id="archiveFolderFilter" aria-label="按文件夹筛选">
                 <option value="all">全部文件夹</option>
+              </select>
+              <select id="archiveSort" aria-label="排序方式">
+                <option value="updated_desc">最近更新优先</option>
+                <option value="occurred_desc">发生日期：新 → 旧</option>
+                <option value="occurred_asc">发生日期：旧 → 新</option>
               </select>
               <button id="toggleTimeline" class="quiet" type="button">时间线回望</button>
               <button id="toggleThreadsView" class="quiet" type="button">连续会话目录</button>
@@ -503,6 +546,24 @@
           </form>
         </section>
 
+        <section class="sheet grant-create" id="handoffCard">
+          <div class="section-title">
+            <div>
+              <h2>换 AI 快速交接（复用已有摘要范围）</h2>
+              <p class="fine">当你更换新助手时，不必一条条重选：先预览旧助手当前开放的摘要清单，再一键复制到新助手。绝不复制令牌，也绝不会绕过「敏感保护 / 单条拒绝」。</p>
+            </div>
+          </div>
+          <div class="split">
+            <div><label for="handoffSourceAgent">从哪位旧助手交接</label><select id="handoffSourceAgent"></select></div>
+            <div><label for="handoffTargetAgent">交接给哪位新助手</label><select id="handoffTargetAgent"></select></div>
+          </div>
+          <div id="handoffPreviewBox" class="preview-box" hidden></div>
+          <div class="actions">
+            <button id="handoffPreviewBtn" type="button" class="quiet" data-operation="true">预览可交接摘要</button>
+            <button id="handoffApplyBtn" type="button" class="primary" data-operation="true">确认交接给新助手</button>
+          </div>
+        </section>
+
         <details id="scopedTokenDrawer" class="sheet grant-create advanced-drawer">
           <summary>进阶：签发短时窄作用域会话令牌（远程云端网关推荐）</summary>
           <p class="fine">为远程云端网关或临时会话签发有时效、仅含所需子权限的短期令牌（rl_st_...），降低主令牌暴露面。不可越权超过父 Agent 自身权限。</p>
@@ -562,6 +623,13 @@
           <p id="privacySummary" class="meta"></p>
           <div id="privacyChannelGrid" class="channel-grid"></div>
           <p id="privacyRecentAccess" class="fine"></p>
+          <div id="privacySightlineRow" class="sightline-row" hidden>
+            <label for="privacySightlineAgent">助手视角透视镜（直接查某位助手能看到什么）</label>
+            <div class="inline-actions">
+              <select id="privacySightlineAgent"></select>
+              <button id="openPrivacySightline" type="button" class="quiet" data-operation="true">检查该助手视角</button>
+            </div>
+          </div>
           <p class="fine">保护顺序永远不变：单条显式拒绝 &gt; 敏感保护跳过 &gt; 单条放行 / 手动摘要授权 &gt; 长期自动规则 &gt; 默认全部私密。撤回会立刻阻止后续读取，但无法召回此前已发给云端模型的历史文字。</p>
         </section>
 
@@ -781,6 +849,37 @@
           <p id="webSyncDetail" class="meta"></p>
         </section>
 
+        <section class="sheet desktop-settings-card" id="desktopSettingsCard">
+          <div class="section-title">
+            <div>
+              <h2>桌面客户端与本机档案设置</h2>
+              <p id="desktopSettingsMeta" class="fine">桌面端与轻量网页共用同一份本机档案库。你可以自由决定关闭桌面窗口时最小化到系统托盘，还是直接退出本机服务。</p>
+            </div>
+            <button id="openDataFolderBtn" class="quiet" type="button" data-operation="true">打开本机档案文件夹</button>
+          </div>
+          <div class="split">
+            <div>
+              <label for="closeBehaviorSelect">关闭桌面窗口时的行为</label>
+              <select id="closeBehaviorSelect">
+                <option value="tray">最小化到系统托盘（推荐，保持 AI 记忆桥在线）</option>
+                <option value="exit">直接安全退出并停止本机服务</option>
+              </select>
+            </div>
+            <div>
+              <label for="readerFontSelect">长档案阅读字号（保存到本机档案库）</label>
+              <select id="readerFontSelect">
+                <option value="normal">标准阅读字号</option>
+                <option value="large">大字号舒缓阅读</option>
+              </select>
+            </div>
+          </div>
+          <p id="desktopRuntimeInfo" class="meta"></p>
+          <div id="desktopSettingsActions" class="actions" hidden>
+            <button id="settingsOpenWebBtn" class="quiet" type="button" data-operation="true">在浏览器同步打开网页版</button>
+            <button id="settingsExitDesktopBtn" class="danger" type="button" data-operation="true">安全停止本机服务并退出</button>
+          </div>
+        </section>
+
         <section class="sheet snapshot-card" id="snapshotCard">
           <div class="section-title">
             <div>
@@ -928,6 +1027,7 @@
     <p class="fine">安全保障：恢复前系统会自动再留存一份当前状态的保护快照，且绝不会复活任何已撤销的 AI 助手或旧授权。</p>
     <pre id="restoreGuideCmd" class="code-snippet"></pre>
     <div class="actions">
+      <button id="launchDesktopRestoreBtn" type="button" class="danger" hidden data-operation="true">安全停机并打开图形恢复向导</button>
       <button id="copyRestoreGuideCmd" type="button">复制离线恢复命令</button>
       <button id="closeRestoreGuide" class="primary" type="button">关闭</button>
     </div>
@@ -937,11 +1037,24 @@
     <div id="revisionsBody" class="items compact-list"></div>
     <div class="actions"><button id="closeRevisions" class="primary" type="button">关闭</button></div>
   </dialog>
-  <dialog id="threadDialog" aria-labelledby="threadHeading">
-    <h2 id="threadHeading">连续会话回望</h2>
+  <dialog id="threadDialog" class="reader-dialog" aria-labelledby="threadHeading">
+    <div class="section-title compact-title">
+      <h2 id="threadHeading">连续会话回望</h2>
+      <div class="inline-actions">
+        <button id="threadPinBookmark" type="button" class="quiet mini-btn">固定到书签栏</button>
+        <button id="threadFontToggle" type="button" class="quiet mini-btn">大字号</button>
+      </div>
+    </div>
     <p id="threadMeta" class="meta"></p>
+    <div id="threadToolbar" class="thread-toolbar">
+      <input id="threadLocalSearch" type="search" maxlength="128" placeholder="在当前长会话页内筛选关键词">
+      <span id="threadMatchStat" class="fine"></span>
+    </div>
     <div id="threadPagerTop" class="thread-pager" hidden></div>
-    <div id="threadBody" class="items compact-list"></div>
+    <div class="thread-reader-layout">
+      <aside id="threadToc" class="thread-toc" hidden aria-label="本页目录跳转"></aside>
+      <div id="threadBody" class="items compact-list"></div>
+    </div>
     <div class="actions"><button id="closeThread" class="primary" type="button">关闭</button></div>
   </dialog>
   <dialog id="evidenceDialog" aria-labelledby="evidenceHeading">

@@ -1112,8 +1112,8 @@ class TestP2HardeningAndUX(unittest.TestCase):
             self.assertEqual(ver["locator_status"], "verified")
 
             # Verify version alignment & UI honesty invariants
-            self.assertEqual(public_memory.__version__, "0.3.0")
-            self.assertEqual(recallleaf.__version__, "0.3.0")
+            self.assertEqual(public_memory.__version__, "0.4.0")
+            self.assertEqual(recallleaf.__version__, "0.4.0")
             js = (REPO_ROOT / "public_memory" / "ui" / "app.js").read_text("utf-8")
             for needle in (
                 "bytes_only_verified",

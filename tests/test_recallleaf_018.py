@@ -562,11 +562,11 @@ class TestRecallLeaf018ClosingRevisions(unittest.TestCase):
         self.assertIn("unreviewed_ids", js)
         self.assertIn("source_conflicts", js)
 
-        # Verify version 0.3.0 alignment
-        self.assertEqual(public_memory.__version__, "0.3.0")
-        self.assertEqual(recallleaf.__version__, "0.3.0")
+        # Verify version 0.4.0 alignment
+        self.assertEqual(public_memory.__version__, "0.4.0")
+        self.assertEqual(recallleaf.__version__, "0.4.0")
         pyproject_txt = (REPO_ROOT / "pyproject.toml").read_text("utf-8")
-        self.assertIn('version = "0.3.0"', pyproject_txt)
+        self.assertIn('version = "0.4.0"', pyproject_txt)
 
 
 if __name__ == "__main__":

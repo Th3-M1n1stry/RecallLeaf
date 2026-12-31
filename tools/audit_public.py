@@ -20,29 +20,45 @@ TEXT_EXT = {'.py', '.md', '.txt', '.json', '.toml', '.html', '.css', '.js', '.cj
             '.yaml', '.yml', '.ini', '.ps1', '.cmd', '.bat', '.sh', '.gitignore',
             '.gitattributes', '.editorconfig', '.rst', '.psd1', '.lock', '.example'}
 TEXT_NAMES = {'README', 'LICENSE', 'NOTICE', 'COPYING', 'Makefile', '.gitignore', '.gitattributes', '.editorconfig'}
+PUBLIC_VISUAL_SVG_PATHS = {
+    'docs/visuals/recallleaf-cover.svg',
+    'docs/visuals/recallleaf-preview.svg',
+}
 # Explicitly reviewed source paths for the public template candidate. Any new source
 # must be added deliberately and reviewed in the external SHA manifest.
 PUBLIC_TEXT_PATHS = {
-    '.gitignore', 'README.md', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
-    'pyproject.toml', 'Start-RecallLeaf.cmd', 'start-recallleaf.sh',
-    'recallleaf/__init__.py', 'recallleaf/__main__.py', 'recallleaf/mcp.py',
+    '.gitignore', '.gitattributes', 'README.md', 'README.en.md', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
+    'RELEASE-NOTES-0.3.0.md', 'RELEASE-NOTES-0.4.0.md', 'RUNTIME-ACQUISITION.md',
+    'Windows-START-HERE.txt', 'Windows-使用说明.md',
+    'pyproject.toml', 'Run-RecallLeaf.py', 'Restore_RecallLeaf.py',
+    'Start-RecallLeaf.cmd', 'Start-RecallLeaf-Desktop.cmd', 'Start-RecallLeaf-Web.cmd',
+    'Create-Desktop-Shortcut.cmd', 'Restore-RecallLeaf.cmd',
+    'Open-Official-Python.cmd', 'Prepare-Local-Runtime.cmd', 'start-recallleaf.sh',
+    'windows_help/python.txt', 'windows_help/restore.txt', 'windows_help/runtime.txt',
+    'windows_help/setup-done.txt', 'windows_help/setup-existing.txt', 'windows_help/setup-failed.txt',
+    'windows_help/setup-missing.txt', 'windows_help/startup.txt', 'windows_help/welcome.txt',
+    'recallleaf/__init__.py', 'recallleaf/__main__.py', 'recallleaf/desktop.py', 'recallleaf/mcp.py',
     'recallleaf/gateway.py', 'recallleaf/import_client.py', 'recallleaf/snapshot.py',
     'public_memory/__init__.py', 'public_memory/__main__.py', 'public_memory/store.py',
-    'public_memory/server.py', 'public_memory/mcp.py', 'public_memory/mcp_http.py',
+    'public_memory/server.py', 'public_memory/desktop.py', 'public_memory/desktop_icon.py',
+    'public_memory/desktop_tray.py', 'public_memory/restore_gui.py',
+    'public_memory/mcp.py', 'public_memory/mcp_http.py',
     'public_memory/gateway.py', 'public_memory/jwt_auth.py', 'public_memory/privacy_guard.py',
     'public_memory/privacy_rules.py', 'public_memory/web_sync.py',
     'public_memory/importer.py', 'public_memory/import_client.py', 'public_memory/snapshot.py',
     'public_memory/ui/index.html', 'public_memory/ui/style.css', 'public_memory/ui/app.js',
     'public_memory/ui/brand.js', 'public_memory/ui/browser-check.cjs',
     'docs/integrations.md', 'docs/adapter-stdio.md', 'docs/source-and-release.md', 'docs/handoff.md',
-    'docs/quick-start.md', 'docs/user-guide.md', 'docs/privacy-and-rules.md', 'docs/dependencies-and-licenses.md',
-    'docs/release-checklist.md',
+    'docs/quick-start.md', 'docs/desktop-client.md', 'docs/user-guide.md', 'docs/privacy-and-rules.md',
+    'docs/dependencies-and-licenses.md', 'docs/release-checklist.md',
+    'docs/visuals/recallleaf-cover.svg', 'docs/visuals/recallleaf-preview.svg',
     'examples/synthetic-archive-v2.json',
     'tests/test_store.py', 'tests/test_api.py', 'tests/test_mcp.py', 'tests/test_importer.py',
     'tests/test_public_audit.py', 'tests/test_cloud_privacy_redteam.py', 'tests/test_recallleaf_013.py',
     'tests/test_recallleaf_014_merge_ux.py', 'tests/test_recallleaf_015_fixes.py',
     'tests/test_recallleaf_016.py', 'tests/test_recallleaf_017.py',
     'tests/test_recallleaf_018.py', 'tests/test_recallleaf_020.py', 'tests/test_recallleaf_030_ux.py',
+    'tests/test_recallleaf_040_desktop.py',
     'tools/audit_public.py',
     'adapters/README.md', 'adapters/antigravity/README.md',
     'adapters/antigravity/mcp_config.json.example',
@@ -124,12 +140,15 @@ def load_terms(path: Path, root: Path) -> tuple[str, ...]:
     return tuple(sorted(terms))
 
 
-def findings(text: str, terms: tuple[str, ...]) -> list[str]:
+def findings(text: str, terms: tuple[str, ...], *, allow_standalone_svg: bool = False) -> list[str]:
     normalized = norm(text)
     result = ['private-denylist-match'] if any(t in normalized for t in terms) else []
     for name, pattern in PATTERNS.items():
         if name=='email-address':
             if any(m.group().rsplit('@',1)[1].casefold() not in RESERVED_EMAIL for m in pattern.finditer(text)):
+                result.append(name)
+        elif name=='embedded-image' and allow_standalone_svg:
+            if re.search(r'(?i)data:image/[a-z0-9.+-]+;base64,', text):
                 result.append(name)
         elif pattern.search(text):
             result.append(name)
@@ -319,7 +338,7 @@ def scan(root: Path, terms: tuple[str, ...], *, allowed_paths=None) -> dict:
                 issues.append('linked-file')
             if BLOCK_NAME.fullmatch(name):
                 issues.append('runtime-or-secret-file')
-            if path.suffix.casefold() not in TEXT_EXT and name not in TEXT_NAMES:
+            if path.suffix.casefold() not in TEXT_EXT and name not in TEXT_NAMES and rel not in PUBLIC_VISUAL_SVG_PATHS:
                 issues.append('unsupported-file-type')
             if issues:
                 alerts.append({'file':path_label(rel,redact=True),'rules':sorted(set(issues))})
@@ -343,7 +362,7 @@ def scan(root: Path, terms: tuple[str, ...], *, allowed_paths=None) -> dict:
                 continue
             if any(ord(c)<32 and c not in '\r\n\t' for c in text):
                 issues.append('binary-control-bytes')
-            issues.extend(findings(text,terms))
+            issues.extend(findings(text,terms,allow_standalone_svg=(rel in PUBLIC_VISUAL_SVG_PATHS)))
             if issues:
                 alerts.append({'file':path_label(rel,redact=True),'rules':sorted(set(issues))})
                 continue

@@ -79,21 +79,21 @@ class TestRecallLeaf030VersionAndLifecycle(unittest.TestCase):
         self.hdr = {"X-Owner-Token": self.srv.owner_token}
 
     def test_version_alignment_030(self):
-        self.assertEqual(public_memory.__version__, "0.3.0")
-        self.assertEqual(recallleaf.__version__, "0.3.0")
+        self.assertEqual(public_memory.__version__, "0.4.0")
+        self.assertEqual(recallleaf.__version__, "0.4.0")
         pyproject = (REPO_ROOT / "pyproject.toml").read_text("utf-8")
-        self.assertIn('version = "0.3.0"', pyproject)
+        self.assertIn('version = "0.4.0"', pyproject)
 
         code, state = _http_json(self.port, "GET", "/owner/state", headers=self.hdr)
         self.assertEqual(code, 200)
-        self.assertEqual(state["runtime"]["version"], "0.3.0")
+        self.assertEqual(state["runtime"]["version"], "0.4.0")
 
         dummy_api = mcp.LocalAPI("http://127.0.0.1:8765", "synthetic-token-030-check")
         session = mcp.Session(dummy_api)
         init = session.handle(
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}}
         )
-        self.assertEqual(init["result"]["serverInfo"]["version"], "0.3.0")
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.4.0")
 
         agent = self.srv.store.create_agent("合成测试助手030", trust_zone="local_stdio")
         status, body, _ = mcp_http.handle_mcp_http_request(
@@ -103,7 +103,7 @@ class TestRecallLeaf030VersionAndLifecycle(unittest.TestCase):
             via_remote=False,
         )
         self.assertEqual(status, 200)
-        self.assertEqual(body["result"]["serverInfo"]["version"], "0.3.0")
+        self.assertEqual(body["result"]["serverInfo"]["version"], "0.4.0")
 
     def test_demo_load_and_safe_clear_preserves_user_records(self):
         # 1. Load fictional demo archive ("青杉手账")
@@ -489,12 +489,13 @@ class TestRecallLeaf030UIAndLauncherContracts(unittest.TestCase):
 
     def test_launchers_and_quick_start_docs_present(self):
         cmd_txt = (REPO_ROOT / "Start-RecallLeaf.cmd").read_text("utf-8")
+        win_py_help = (REPO_ROOT / "windows_help" / "python.txt").read_text("utf-8")
         sh_txt = (REPO_ROOT / "start-recallleaf.sh").read_text("utf-8")
         qs_txt = (REPO_ROOT / "docs" / "quick-start.md").read_text("utf-8")
 
         self.assertIn("chcp 65001", cmd_txt)
         self.assertIn("3.11", cmd_txt)
-        self.assertIn("python.org", cmd_txt)
+        self.assertIn("python.org", cmd_txt + "\n" + win_py_help)
         self.assertIn("3.11", sh_txt)
         self.assertIn("Start-RecallLeaf.cmd", qs_txt)
         self.assertIn("清空示例档案", qs_txt)

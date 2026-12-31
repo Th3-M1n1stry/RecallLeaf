@@ -1,9 +1,14 @@
-续页 RecallLeaf 0.3.0 — Windows 快速开始
+续页 RecallLeaf 0.4.0 Beta — Windows 快速开始
 =========================================
 
-1. 先将整个 RecallLeaf ZIP 完整解压到自己的文件夹。
-2. 已安装 Python 3.11 或更新版本？直接双击 Start-RecallLeaf.cmd。
-   如果能打开续页网页，就不需要再做其他配置。
+Windows-Light 为轻量发行包，未内置 Python 或 DLL；需本机 Python 3.11+，或自行取得官方运行时。
+
+1. 先将整个 RecallLeaf ZIP 完整解压到自己的文件夹（不要直接在压缩包内运行）。
+2. 已安装 Python 3.11 或更新版本？
+   - 桌面端（推荐）：直接双击 Start-RecallLeaf-Desktop.cmd，打开独立桌面窗口与系统托盘。
+   - 创建桌面图标：双击 Create-Desktop-Shortcut.cmd，在桌面生成森林绿图标。
+   - 轻量网页版：如偏好在浏览器标签页使用，双击 Start-RecallLeaf-Web.cmd 或 Start-RecallLeaf.cmd。
+   桌面端与网页版共用同一份本机档案库；桌面端已运行时，可从其界面打开网页版，无需再运行另一个启动脚本。
 3. 如果提示缺少 Python，请任选以下一种方式：
 
 推荐：安装官方 Python（简单、也适用于 ARM64）
@@ -11,7 +16,7 @@
   双击 Open-Official-Python.cmd，打开 Python 官网发行页。
   选择适合电脑的 Windows 安装版，按官方安装程序完成安装。
   安装时如提供 Add python.exe to PATH，可以勾选。
-  安装完成后，回到续页文件夹双击 Start-RecallLeaf.cmd。
+  安装完成后，回到续页文件夹双击 Start-RecallLeaf-Desktop.cmd。
 
 可选：Windows x64 无需安装 Python 的本地运行方式
 ------------------------------------------------
@@ -21,16 +26,22 @@
   直接下载：https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip
   将这个 ZIP 放到续页程序文件夹（与 Start-RecallLeaf.cmd 同级），不要手工解压。
   双击 Prepare-Local-Runtime.cmd，它会核验官方 SHA-256 和签名，再在本机准备运行文件。
-  准备成功后双击 Start-RecallLeaf.cmd。无需管理员权限。
+  准备成功后双击 Start-RecallLeaf-Desktop.cmd（或 Start-RecallLeaf.cmd）。无需管理员权限。
   该 ZIP 由您独立从 Python 官网取得，不在 RecallLeaf 的发布包内。
   如果签名检查失败，不要跳过；也可选择上面的官方正常安装版。
 
-日常使用：
-  保留启动窗口；关闭网页后在窗口输入 o 再按回车可重开。
-  输入 q 再按回车关闭续页。
-  先在“隐私控制台”创建本机快照，再升级。退出后可双击 Restore-RecallLeaf.cmd，
-  按提示选择目标档案和快照，明确输入 RESTORE 后才执行。
+日常使用与安全恢复：
+  桌面端默认关闭窗口后仍在系统托盘后台运行。右键托盘图标提供重新打开、切换熔断、创建快照或安全退出等入口。
+  将文件拖到桌面启动脚本可登记文件名；实际导入仍须在「人生档案」拖放框或文件选择器中预览确认。
+  在“隐私控制台 → 桌面客户端与本机档案设置”中可改为“关闭窗口直接安全退出”；该行为尚待完整实机复验。
+  轻量网页终端模式下保留启动窗口；输入 o 回车可重开页面，输入 q 回车安全退出。
+  升级或大批量整理前，请先在“隐私控制台”创建本机快照。
+  恢复时请先退出续页，再双击 Restore-RecallLeaf.cmd（支持图形化向导；无 Tkinter 或图形界面时回退终端提示），
+  确认目标档案与快照并明确输入 RESTORE 后才会执行。
   删除程序文件夹不会删除默认本机档案；请妥善保留档案与备份。
 
-更多说明：Windows-使用说明.md
+本轮已验证 Windows 启动、独立窗口复用、Win32 托盘注册、快捷方式生成与 CLI 恢复。
+完整托盘右键操作、直接关闭退出、GUI 恢复、其他平台/第三方 Agent 及剩余安全测试仍待完成。
+
+更多说明：Windows-使用说明.md · docs/desktop-client.md
 

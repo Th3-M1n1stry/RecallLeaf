@@ -4,21 +4,60 @@
 
 # 续页 RecallLeaf
 
+**🌱 0.4.0 BETA · 桌面客户端登场**
+
 **换一个 AI，也能接着上次的事聊。**
 
 一个属于你自己的数字档案馆，也是一座连接不同 AI 助手的记忆桥。
 
 不绑定某一种模型 · 本地保存 · 按需授权 · 保留出处
 
-**简体中文** · [English](README.en.md)　|　`0.3.0 Beta · 公测版`　|　[Apache 2.0](LICENSE)
+**简体中文** · [English](README.en.md)　|　`0.4.0 BETA · 桌面公测版`　|　[Apache 2.0](LICENSE)
 
-[下载 Windows 轻量版](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip)　·　[三分钟入门](docs/quick-start.md)　·　[发行说明](RELEASE-NOTES-0.3.0.md)
+[下载 Windows 桌面轻量版](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip)　·　[三分钟入门](docs/quick-start.md)　·　[发行说明](RELEASE-NOTES-0.4.0.md)
 
 [它是什么](#为什么需要续页)　·　[功能一览](#五个空间把记忆用起来)　·　[连接-ai](#记忆桥让下一位助手接得住)　·　[隐私](#你的档案你的授权)　·　[安装](#开始使用)
 
 </div>
 
 ---
+
+> [!WARNING]
+> **0.4.0 BETA**：桌面启动与独立 Windows/Edge 的部分实机验收已有结果；最终发布整包的完整回归、真实 Codex 联调与剩余独立安全专项尚未完成。建议使用虚构或不敏感资料体验，请勿直接公开管理端口。
+
+## 0.4.0：桌面与轻量网页，同一份档案
+
+| 新体验 | 你可以怎样用 |
+| :--- | :--- |
+| **独立桌面窗口与托盘** | 使用 Windows 桌面入口，网页与客户端共用本机档案，不必把记忆迁到新数据库。系统托盘、关闭行为与其他平台的适用范围见版本说明。 |
+| **文件拖放与多选** | 把指定文件拖入或多选，明确选择导入模式，先核对预览再确认，无需让程序扫描其他目录。 |
+| **长档案阅读** | 多词交集搜索、关键词高亮、页内筛选、目录跳转、大小字号以及固定书签，让长会话更易续读。 |
+| **换 AI 快速交接** | 先查看能交接的实际摘要与范围，再确认给新助手；不复制令牌，不自动开放敏感或拒绝的记录。 |
+| **备份及权限管理** | 快照校验徽章、离线恢复向导，以及助手视角透视镜，检查指定助手实际能查到什么。 |
+
+### 真实界面展示
+
+以下是 Windows/Edge 上实际运行的 0.4.0 候选网页截图，使用完全虚构的「青杉手账」档案；不是绘制概念图，也不是最终整包的全部验收证明。桌面与网页共用同一界面核心。
+
+| 此刻 · 新手引导 |
+| :---: |
+| <img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/home-1366.png" alt="续页实机首页：加载虚构示例和新手引导" width="100%"> |
+
+<details open>
+<summary><strong>连续会话 · 长档案阅读</strong></summary>
+
+<img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/reader-1366.png" alt="续页实机连续会话阅读、目录和固定书签" width="100%">
+
+</details>
+
+<details open>
+<summary><strong>隐私控制台 · 四通道与助手视角</strong></summary>
+
+<img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/privacy-1366.png" alt="续页实机隐私控制台：四通道与助手视角" width="100%">
+
+</details>
+
+[全部发行附件（含三张原图）](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.4.0-beta) · [桌面使用说明](docs/desktop-client.md)
 
 ## 为什么需要续页
 
@@ -139,13 +178,13 @@
 
 ### 接入现状
 
-| AI 平台或方式 | 0.3.0 公测验证情况 |
+| AI 平台或方式 | 0.4.0 公测验证情况 |
 | :--- | :--- |
-| **WorkBuddy** | 本轮真实客户端检索并找到了指定的获准虚构记录。仅验证这一次普通读取，不代表全部读写流程。 |
-| **Codex** | 提供本机 stdio 和远程接入示例。本轮未返回预期示例结果，桌面验证未完成。 |
+| **WorkBuddy** | 0.3.0 曾真实检索一条获准虚构记录；0.4.0 未重新完成该宿主的端到端联调。 |
+| **Codex** | 提供本机 stdio 和远程接入示例。0.4.0 未进行真实 Codex 宿主实测，不代表接入成功。 |
 | **通用 MCP 客户端** | 提供本机 stdio 与 Streamable HTTP 示例。具体宿主需要逐个核对。 |
 | **Google Antigravity / DeepSeek Harness** | 提供配置示例；当前版本没有这些宿主的端到端实机证明。 |
-| **ChatGPT** | 支持人工交接简报与记录。远程 Custom MCP 方案提供设计参考，依赖平台权限、HTTPS 及独立认证；本轮未完成真实接入验证。 |
+| **ChatGPT** | 支持人工交接简报与记录。远程 Custom MCP 方案提供设计参考，依赖平台权限、HTTPS 及独立认证；0.4.0 未完成真实接入验证。 |
 
 `memory_brief`、`memory_search`、`memory_read` 等读接口与 Agent 手记、导入接口分开授权。具体工具参数、平台限制和历史版本的验证范围请查阅 [Agent 接入文档](docs/integrations.md)、[适配器目录](adapters/README.md) 或 [记忆协作 Skill](adapters/shared/recallleaf-memory/SKILL.md)。
 
@@ -182,30 +221,31 @@
 
 ### Windows：不用懂编程
 
-1. 下载 **[Windows-Light.zip](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip)**，完整解压。
+1. 下载 **[Windows-Light.zip](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip)**，完整解压。
 2. 电脑需要 Python 3.11 或更新版本。如果已经安装，直接继续；否则可通过 [Python 官网](https://www.python.org/downloads/) 安装。选择 Windows x64 独立运行时方式的用户，请先阅读包内 [Windows 安装说明](Windows-START-HERE.txt)。
-3. 双击 `Start-RecallLeaf.cmd`，等待浏览器打开续页。无需额外安装第三方 Python 库。
-4. 在「此刻」点 **1 分钟体验示例档案**。七条虚构内容可以用来试写随手记、搜索「秋季」、连续阅读和书签。体验完可清理示例。
+3. 双击 `Start-RecallLeaf-Desktop.cmd` 进入桌面窗口；如果想使用原有轻量网页，双击 `Start-RecallLeaf-Web.cmd`。不需要强制安装第三方 Python 库，可选的原生 WebView 后端见桌面说明。
+4. 在「此刻」点 **一键载入虚构示例档案**。七条虚构内容可以用来试写随手记、搜索「秋季」、连续阅读和书签。体验完可清理示例。
 
-保留启动窗口即可日常使用。网页关掉了，在窗口输入 `o` 回车重新打开；输入 `s` 查看状态，`q` 安全退出。Windows 轻量包不捆绑 Python 与 DLL。
+桌面版提供可选桌面快捷方式入口 `Create-Desktop-Shortcut.cmd`。可在隐私控制台设置关闭窗口行为；轻量网页仍使用原有启动器。Windows 轻量包不捆绑 Python 与 DLL。升级前请备份档案，并参照 [桌面使用说明](docs/desktop-client.md)。
 
 ### macOS / Linux 或开发者
 
-下载 [完整源码包](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Source.zip)，解压到自己的目录，准备 Python 3.11+ 后，在源码目录执行：
+下载 [完整源码包](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Source.zip)，解压到自己的目录，准备 Python 3.11+ 后，在源码目录执行：
 
 ```bash
-python3 -m recallleaf
+python3 -m recallleaf.desktop  # Desktop
+# python3 -m recallleaf       # Web
 ```
 
 也提供 `start-recallleaf.sh` 启动脚本。可通过 `--data` 指定独立档案数据库文件，或使用 `--port` 选择本机端口。当前公测的实际启动和普通用例主要在 Windows / Edge 验证，其他操作系统尚需进一步实测。
 
 | 发布文件 | 适用对象 |
 | :--- | :--- |
-| [Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip) | Windows 普通用户，上手脚本和文档齐全，不附开发测试工具。 |
-| [Source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Source.zip) | 开发者或希望直接运行源码的用户，包含源码、文档及测试。 |
-| [SHA256SUMS](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/SHA256SUMS.txt) | 下载后的文件校验值。 |
+| [Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip) | Windows 普通用户，上手脚本和文档齐全，不附开发测试工具。 |
+| [Source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Source.zip) | 开发者或希望直接运行源码的用户，包含源码、文档及测试。 |
+| [SHA256SUMS](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/SHA256SUMS.txt) | 下载后的文件校验值。 |
 
-[三分钟新手指南](docs/quick-start.md) · [普通用户手册](docs/user-guide.md) · [全部发行附件](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.3.0-beta)
+[三分钟新手指南](docs/quick-start.md) · [普通用户手册](docs/user-guide.md) · [全部发行附件](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.4.0-beta)
 
 ## 常见问题
 
@@ -252,12 +292,12 @@ python3 -m recallleaf
 
 ## 本次公测验证到了哪里
 
-- **实际跑通：**Windows / Edge 上的启动、载入示例、记笔记、搜索、会话续读、创建快照和普通恢复。WorkBuddy 真实客户端的一次获准虚构记录检索已通过。
-- Lab 开发报告的 125 项测试中 124 项通过、1 项可选 SDK 测试跳过。这不是 125 项独立实机验收。
-- **本轮 Codex 的真实接入没有验证通过，桌面端验证也未完成。** 其他宿主示例不代表现版本已经通过端到端测试。
-- **剩余独立安全专项尚未完成。** 本版是公开测试，不是完成生产安全审核的正式版；建议先用虚构或不敏感的数据试用，不直接把本机管理页面暴露到公网。
+- **Lab 候选报告**：134 项自动回归，133 通过、1 个可选 MCP SDK 测试跳过，零失败。这不是最终发布整包的独立实机证明。
+- **独立 Windows/Edge 网页验收**：候选的旧版 UI 回归（24 个亮色和 3 个暗色布局检查及核心操作），修订后的 34 项新 UI 检查实际通过；包含单/多文件拖放事件、多选、长档案、搜索、跨窗口同库、授权预览确认及快照校验。单独的桌面核心无头会话重复文件元数据提示也已验证。浏览器测试不等同于资源管理器鼠标拖拽、原生窗口或完整客户端验收。
+- **未完成项**：最终发布整包的完整回归与全部实际安装/恢复流程、Codex 真实接入及其他 AI 宿主端到端复验、macOS/Linux 原生桌面和可选 WebView 后端、剩余独立安全专项。
+- **公测提醒**：这是 BETA，不是生产安全认证；先以虚构或不敏感资料试用，保留独立备份，不要将本机管理端直接暴露在公网。
 
-[阅读完整公测说明](RELEASE-NOTES-0.3.0.md)
+[阅读完整 0.4.0 公测说明](RELEASE-NOTES-0.4.0.md)
 
 ---
 

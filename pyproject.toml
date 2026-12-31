@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "recallleaf"
-version = "0.3.0"
-description = "RecallLeaf (续页): local-first personal digital archive and cross-Agent long-term memory bridge."
+version = "0.4.0"
+description = "RecallLeaf (续页): local-first personal digital archive, desktop client, and cross-Agent long-term memory bridge."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-keywords = ["memory", "archive", "privacy", "mcp", "local-first", "ai-agent"]
+keywords = ["memory", "archive", "privacy", "mcp", "local-first", "ai-agent", "desktop"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: End Users/Desktop",
@@ -24,8 +24,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+desktop = ["pywebview>=5.0"]
+
 [project.scripts]
 recallleaf = "recallleaf.__main__:main"
+recallleaf-desktop = "recallleaf.desktop:main"
 recallleaf-mcp = "recallleaf.mcp:main"
 recallleaf-gateway = "recallleaf.gateway:main"
 recallleaf-import = "recallleaf.import_client:main"

@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 0.3.x   | Yes       |
+| 0.4.0-beta | Current public beta; independent security assessment not completed |
+| 0.3.x   | Prior beta |
 | 0.2.x   | Maintenance / upgrade recommended |
 | < 0.2.0 | Security fixes backported only on critical boundary issues |
 

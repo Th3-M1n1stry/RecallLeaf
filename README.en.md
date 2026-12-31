@@ -4,21 +4,60 @@
 
 # RecallLeaf · 续页
 
+**🌱 0.4.0 BETA · Introducing the desktop client**
+
 **Pick up where you left off, even with a different AI.**
 
 Your own digital archive, with a memory bridge for the assistants you choose.
 
 Model-independent · Local-first · Permission-based sharing · Traceable sources
 
-[简体中文](README.md) · **English**　|　`0.3.0 · Public beta`　|　[Apache 2.0](LICENSE)
+[简体中文](README.md) · **English**　|　`0.4.0 BETA · Desktop public beta`　|　[Apache 2.0](LICENSE)
 
-[Download for Windows](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip) · [Source and checksums](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.3.0-beta) · [Beta notes](RELEASE-NOTES-0.3.0.md)
+[Download Windows desktop light package](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip) · [Source and checksums](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.4.0-beta) · [Beta notes](RELEASE-NOTES-0.4.0.md)
 
 [Why RecallLeaf?](#why-recallleaf) · [Features](#five-spaces-for-your-memory) · [Agents](#memory-bridge) · [Privacy](#your-archive-your-permissions) · [Get started](#get-started)
 
 </div>
 
 ---
+
+> [!WARNING]
+> **0.4.0 BETA**: Desktop startup and selected independent Windows/Edge checks have evidence; complete regression of the final release package, the live Codex connection and remaining independent security checks are unfinished. Use fictional or non-sensitive data first and do not publicly expose the owner console.
+
+## What's new in 0.4.0: Desktop and web, one archive
+
+| New experience | How it helps |
+| :--- | :--- |
+| **Independent desktop window and tray** | Start from a Windows desktop launcher while the lightweight web interface shares the same local archive. See the release notes for tray, close behavior and platform limitations. |
+| **File drag-and-drop and multi-select** | Select exactly the files to import, choose a mode, inspect a preview and confirm before importing. No scanning of unrelated folders. |
+| **Long archive reading** | Multi-word AND search, highlights, in-page filtering, a table of contents, font size and pinned bookmarks. |
+| **Switch-AI handoff** | Inspect the actual approved excerpts and range before confirming a handoff to a new assistant; no copying credentials or automatically exposing protected records. |
+| **Backup and permission review** | Snapshot verification, an offline restore wizard and an assistant view to inspect which excerpts the selected assistant may access. |
+
+### Actual interface screenshots
+
+Captured in a running 0.4.0 candidate on Windows/Edge using the entirely fictional Cedar Journal archive. These are real screenshots of the common desktop/web UI core, not concept illustrations or proof of complete final-package testing. The UI is currently in Chinese.
+
+| Now · Onboarding |
+| :---: |
+| <img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/home-1366.png" alt="Actual RecallLeaf home interface with fictional demo and onboarding" width="100%"> |
+
+<details open>
+<summary><strong>Conversation reader · Long archive</strong></summary>
+
+<img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/reader-1366.png" alt="Actual RecallLeaf conversation reader, contents list and pinned bookmarks" width="100%">
+
+</details>
+
+<details open>
+<summary><strong>Privacy console · Four channels and assistant view</strong></summary>
+
+<img src="https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/privacy-1366.png" alt="Actual RecallLeaf privacy controls and assistant view" width="100%">
+
+</details>
+
+[All release assets, including original screenshots](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.4.0-beta) · [Desktop guide (Chinese)](docs/desktop-client.md)
 
 ## Why RecallLeaf?
 
@@ -133,10 +172,10 @@ If you only want to use the archive, skip this entire step. You do not need a Re
 
 ### Integration status in this beta
 
-| Platform or interface | Release 0.3.0 evidence |
+| Platform or interface | Release 0.4.0 evidence |
 | :--- | :--- |
-| **WorkBuddy** | One ordinary search in the real client retrieved the specified authorized fictional record. This is not complete read/write validation. |
-| **Codex** | Local stdio and remote configuration examples. The expected test result was not returned in this round, and desktop validation did not complete. |
+| **WorkBuddy** | 0.3.0 retrieved one authorized fictional record in the real client. End-to-end testing was not repeated in 0.4.0. |
+| **Codex** | Local stdio and remote configuration examples. No live Codex host validation was performed for 0.4.0; configuration examples are not proof of a successful integration. |
 | **Generic MCP clients** | Local stdio and Streamable HTTP examples; validate each actual host. |
 | **Google Antigravity / DeepSeek Harness** | Configuration examples; no current release end-to-end host verification. |
 | **ChatGPT** | Manual briefs and generic record imports. A remote Custom MCP design is documented, subject to host capabilities, HTTPS and separate authentication. Real end-to-end access is not verified in this round. |
@@ -174,30 +213,31 @@ The core uses Python's standard library, SQLite and native browser technology. N
 
 ### Windows
 
-1. Download the **[Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip)** and extract the whole archive.
+1. Download the **[Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip)** and extract the whole archive.
 2. Use Python 3.11 or later. If it is not installed, obtain it from [python.org](https://www.python.org/downloads/). For the optional user-supplied x64 local runtime, consult the bundled Windows instructions.
-3. Double-click `Start-RecallLeaf.cmd`. The local management page opens in a browser.
-4. In **此刻** (Now), click **1 分钟体验示例档案**. Try the seven fictional records: write a note, search for **秋季** (autumn), resume a conversation and place a bookmark. Remove demo records when you finish.
+3. Double-click `Start-RecallLeaf-Desktop.cmd` for the desktop window, or `Start-RecallLeaf-Web.cmd` for the lightweight browser interface. No mandatory third-party Python packages are required; see the desktop guide for the optional native WebView backend.
+4. In **此刻** (Now), click **一键载入虚构示例档案**. Try the seven fictional records: write a note, search for **秋季** (autumn), resume a conversation and place a bookmark. Remove demo records when you finish.
 
-Keep the launcher window open. Enter `o` to reopen the manager, `s` for status or `q` to stop. The light package bundles no Python runtime or DLLs.
+For a desktop shortcut, use `Create-Desktop-Shortcut.cmd`. The privacy console provides a close-behavior preference; the lightweight web launcher remains available. The light package bundles no Python runtime or DLLs. Back up your archive before upgrading; see the [desktop guide](docs/desktop-client.md).
 
 ### macOS / Linux or developers
 
-Unpack the [full source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Source.zip), open a terminal in the source folder and run with Python 3.11+:
+Unpack the [full source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Source.zip), open a terminal in the source folder and run with Python 3.11+:
 
 ```bash
-python3 -m recallleaf
+python3 -m recallleaf.desktop  # Desktop
+# python3 -m recallleaf       # Web
 ```
 
 A `start-recallleaf.sh` script is also included. Set `--data` to use a separate archive database, or `--port` to choose a local port. This beta's ordinary real-machine validation focused on Windows and Edge; other operating systems need further testing.
 
 | Download | Intended use |
 | :--- | :--- |
-| [Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Windows-Light.zip) | Everyday users; includes the application, launchers and guides, without developer tests and tools. |
-| [Source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/RecallLeaf-0.3.0-Source.zip) | Developers and users running directly from source; includes tests. |
-| [SHA256SUMS](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.3.0-beta/SHA256SUMS.txt) | Verify downloaded archives. |
+| [Windows-Light ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Windows-Light.zip) | Everyday users; includes the application, launchers and guides, without developer tests and tools. |
+| [Source ZIP](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/RecallLeaf-0.4.0-Source.zip) | Developers and users running directly from source; includes tests. |
+| [SHA256SUMS](https://github.com/Th3-M1n1stry/RecallLeaf/releases/download/v0.4.0-beta/SHA256SUMS.txt) | Verify downloaded archives. |
 
-[Quick start (Chinese)](docs/quick-start.md) · [User guide (Chinese)](docs/user-guide.md) · [All release assets](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.3.0-beta)
+[Quick start (Chinese)](docs/quick-start.md) · [User guide (Chinese)](docs/user-guide.md) · [All release assets](https://github.com/Th3-M1n1stry/RecallLeaf/releases/tag/v0.4.0-beta)
 
 ## FAQ
 
@@ -244,12 +284,12 @@ These are directions for future work, not promised delivery dates or completed f
 
 ## What this beta actually validated
 
-- **Observed on Windows / Edge:** launch, sample loading, note-taking, search, conversation reading, snapshots and normal restore. A WorkBuddy client retrieved one authorized fictional record.
-- The development team's report covered 125 tests: 124 passed and one optional SDK test was skipped. This was not 125 independently verified real-machine tests.
-- **Codex was not verified in this release:** the expected result was not returned and desktop validation did not complete. Examples for the other clients are not current end-to-end certifications.
-- **Remaining independent dedicated security checks are incomplete.** The release is a public beta, not a production security endorsement. Start with fictional or non-sensitive data and do not expose the owner console to the internet.
+- **Lab candidate report**: 134 automated regression cases; 133 passed, one optional MCP SDK test skipped, zero failures. These are not independent verification of the final release package.
+- **Independent Windows/Edge web UI**: earlier UI regression passed (24 light and 3 dark layout checks plus core operations); 34 additional UI checks on the revised candidate passed, covering one/multiple file drop events, multi-select, long-archive reading, search, shared archive across windows, permission preview/confirmation and snapshot verification. A real headless desktop core also passed repeated file-metadata notification checks. Browser-generated drag/drop events do not certify physical Explorer drag-and-drop, native windows or the entire desktop client.
+- **Still unfinished**: complete regression of the final release package and all installation/restore paths, real Codex connection and other AI host end-to-end revalidation, macOS/Linux native desktop and optional WebView backend, and remaining independent dedicated security checks.
+- **BETA reminder**: this public beta is not a production security endorsement. Start with fictional or non-sensitive data, keep an independent backup, and do not expose the owner console to the public internet.
 
-[Read the full beta notes](RELEASE-NOTES-0.3.0.md)
+[Read the 0.4.0 beta notes](RELEASE-NOTES-0.4.0.md)
 
 ---
 

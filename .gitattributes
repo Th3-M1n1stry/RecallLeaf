@@ -1,0 +1,3 @@
+# Batch launchers must retain CRLF even in GitHub source ZIPs.
+*.cmd -text
+*.sh text eol=lf

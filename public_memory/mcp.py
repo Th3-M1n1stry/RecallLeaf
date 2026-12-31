@@ -18,6 +18,11 @@ import re
 import sys
 from urllib.parse import quote, urlencode, urlsplit
 
+try:
+    from . import __version__ as SERVER_VERSION
+except ImportError:
+    SERVER_VERSION = "0.4.0"
+
 VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_IMPORT_BYTES = 8 * 1024 * 1024
 MAX_B64 = 4 * ((MAX_IMPORT_BYTES + 2) // 3)
@@ -625,7 +630,7 @@ class Session:
                 {
                     "protocolVersion": version if version in VERSIONS else VERSIONS[-1],
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "recallleaf-public-memory", "version": "0.3.0"},
+                    "serverInfo": {"name": "recallleaf-public-memory", "version": SERVER_VERSION},
                 },
             )
         if method == "server/discover":

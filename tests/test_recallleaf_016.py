@@ -906,8 +906,8 @@ class TestRecallLeaf016UIAndVersionInvariants(unittest.TestCase):
     """Preserve all browser-check.cjs hooks, zero browser storage, and 0.1.6 UI additions."""
 
     def test_version_alignment_and_ui_hooks(self):
-        self.assertEqual(public_memory.__version__, "0.3.0")
-        self.assertEqual(recallleaf.__version__, "0.3.0")
+        self.assertEqual(public_memory.__version__, "0.4.0")
+        self.assertEqual(recallleaf.__version__, "0.4.0")
 
         html = (REPO_ROOT / "public_memory" / "ui" / "index.html").read_text("utf-8")
         js = (REPO_ROOT / "public_memory" / "ui" / "app.js").read_text("utf-8")
