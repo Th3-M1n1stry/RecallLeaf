@@ -16,12 +16,12 @@
       <span id="brandLogoMount" class="brand-logo" aria-hidden="true"></span>
       <span class="brand-text">续页<small> RecallLeaf · 个人记忆层</small></span>
     </a>
-    <nav aria-label="主导航">
-      <button data-view="home" aria-current="page">此刻</button>
-      <button data-view="archive">人生档案</button>
-      <button data-view="notes">Agent 手记</button>
-      <button data-view="bridge">记忆桥</button>
-      <button data-view="privacy">隐私控制台</button>
+    <nav class="primary-nav" aria-label="主导航">
+      <button id="navHome" data-view="home" aria-current="page" type="button">此刻</button>
+      <button id="navMemories" data-view="memories" type="button">回忆</button>
+      <button id="navArchive" data-view="archive" type="button">档案</button>
+      <button id="navBridge" data-view="bridge" type="button">记忆馆</button>
+      <button id="navSettings" data-view="settings" type="button">设置</button>
     </nav>
     <div class="session">
       <span id="desktopBadge" class="tag desktop-badge" hidden>桌面端</span>
@@ -33,12 +33,14 @@
       <button id="desktopExitBtn" class="quiet" type="button" hidden title="安全停止本机服务并退出桌面端">安全退出</button>
     </div>
   </header>
+
   <main>
     <p role="status" aria-live="polite" id="notice" class="notice sticky-notice" hidden></p>
     <div id="pauseBanner" class="pause-banner" hidden>
       <div><strong>紧急熔断已开启</strong><span>所有 AI 助手的简报、检索、读取、导入与手记请求均已暂停（不影响你自己翻看本机档案，也无法召回此前已发给云端模型的文本）。</span></div>
-      <button data-view="privacy" class="quiet" type="button">前往隐私控制台</button>
+      <button data-view="settings" data-settings-target="privacy" class="quiet" type="button">前往隐私授权</button>
     </div>
+
     <section id="locked" class="locked sheet" hidden>
       <div id="lockLogoMount" class="lock-mark" aria-hidden="true"></div>
       <p class="eyebrow">本机私密会话已锁定</p>
@@ -47,73 +49,36 @@
       <p id="lockedDesktopHint" hidden><strong>桌面端一键恢复：</strong>点击任务栏右下角系统托盘里的「续页」绿叶图标，选择「打开续页窗口」即可免重启直接重新打开。</p>
       <p><strong>终端免重启重新打开：</strong>回到刚刚启动续页的终端小窗，输入字母 <strong>o</strong> 再按回车，浏览器就会自动打开一个新的已连接页面（不会重启服务，也不会断开已连接的 AI 助手）。</p>
     </section>
+
     <div id="workspace" hidden>
+      <!-- ==================== 1. 此刻（Home） ==================== -->
       <section id="home" class="view">
-        <div class="hero">
+        <div id="heroBanner" class="hero">
+          <img id="heroCustomImg" class="hero-custom-img" alt="" hidden>
+          <div class="hero-scrim" aria-hidden="true"></div>
           <div id="heroArtworkMount" class="hero-art" aria-hidden="true"></div>
-          <p class="eyebrow">个人数字档案 · 跨 AI 长期记忆</p>
-          <h1>你可以更换 AI，而不必一次次重新介绍自己。</h1>
-          <p>生活与笔记留在本机，默认完全私密。你只把想分享的那几段摘要交给对应的助手，随时可按条件批量管理、按规则长期生效，或一键撤回。</p>
+          <div class="hero-copy">
+            <p class="eyebrow">个人数字档案 · 跨 AI 长期记忆</p>
+            <h1>你可以更换 AI，而不必一次次重新介绍自己。</h1>
+            <p>原文只留在你的电脑上，默认完全私密。打开就能记下此刻，按需挑选摘要交给对应助手，随时可查、可停、可撤回。</p>
+          </div>
+          <div class="hero-tools">
+            <button id="heroQuickSceneBtn" class="hero-scene-btn" type="button" title="在 4 套内置森林/纸页宽幅场景之间切换">切换氛围</button>
+            <button id="heroBackdropShortcutBtn" class="hero-scene-btn" type="button" data-view="settings" data-settings-target="appearance">自定义背景</button>
+          </div>
         </div>
 
-        <section id="onboardingCard" class="sheet onboarding" hidden>
-          <div class="section-title">
-            <div>
-              <p class="eyebrow">新手上手 · 无需懂编程</p>
-              <h2>按自己的节奏，先留住第一页记忆</h2>
-            </div>
-            <button id="dismissOnboarding" class="quiet" type="button">先收起引导</button>
-          </div>
-          <div id="demoBanner" class="demo-strip demo-strip-top">
-            <div>
-              <strong>第一次来？1 分钟先逛逛完整体验</strong>
-              <p class="fine">一键载入 7 条完全虚构的「青杉手账」示例档案，立刻试试连贯翻读、原件核验和敏感保护；逛完可随时一键清空，绝不碰你自己的记录。</p>
-            </div>
-            <button id="loadDemoBtn" class="primary" type="button" data-operation="true">一键载入虚构示例档案</button>
-          </div>
-          <div id="demoLoadedBar" class="demo-strip demo-strip-loaded" hidden>
-            <div>
-              <strong>已载入「青杉手账」虚构示例档案</strong>
-              <p class="fine">可以去「人生档案」试试搜索、时间线与连读，或在「隐私控制台」看一眼哪些条目受敏感保护；熟悉后点右侧即可清空演示样本。</p>
-            </div>
-            <div class="inline-actions">
-              <button data-view="archive" class="quiet" type="button">去人生档案看看</button>
-              <button id="clearDemoBtn" class="quiet" type="button" data-operation="true">清空示例档案</button>
-            </div>
-          </div>
-          <ol class="steps">
-            <li id="stepRecord" class="step">
-              <div class="step-head"><span class="step-badge" id="stepRecordBadge">1</span><strong>写下或载入第 1 条本机记忆</strong></div>
-              <p class="fine">内容只保存在你自己电脑上，默认 100% 私密，不会自动发给任何 AI。</p>
-              <button id="goStepRecord" class="quiet" type="button">去随手记</button>
-            </li>
-            <li id="stepAgent" class="step">
-              <div class="step-head"><span class="step-badge" id="stepAgentBadge">2</span><strong>添加第 1 位 AI 助手</strong></div>
-              <p class="fine">在「记忆桥」起个名字创建独立通行证，按向导三步复制粘贴即可连上常用 AI。</p>
-              <button id="goStepAgent" class="quiet" type="button">前往记忆桥</button>
-            </li>
-            <li id="stepGrant" class="step">
-              <div class="step-head"><span class="step-badge" id="stepGrantBadge">3</span><strong>挑选几段摘要授权给它</strong></div>
-              <p class="fine">只有你明确挑出来的摘要，AI 才能看到；还能随时用「检查视角」确认它实际看到了什么。</p>
-              <button id="goStepGrant" class="quiet" type="button">去授权摘要</button>
-            </li>
-          </ol>
-          <details class="quick-help-box">
-            <summary>30 秒看懂续页（新手常见疑问）</summary>
-            <ul>
-              <li><strong>写在这里的日记会被 AI 偷看吗？</strong>不会。所有记录默认「仅本机私密」，没有你明确授权或勾选规则，任何 AI 都读不到一个字。</li>
-              <li><strong>不懂编程、不懂 MCP 也能用吗？</strong>可以。日常记录、整理和备份都在本页面点选完成；想连接 AI 时，打开「记忆桥 → 连接配置」，按步骤复制粘贴即可。</li>
-              <li><strong>误关浏览器标签页怎么办？</strong>回到启动窗口输入字母 <code>o</code> 回车就能重新打开页面，已连接的 AI 助手不会中断。</li>
-              <li><strong>换电脑或升级软件会丢数据吗？</strong>不会。升级前续页会自动保存备份快照，你也可以在「隐私控制台」随时一键备份或按三步向导恢复。</li>
-            </ul>
-          </details>
-        </section>
-
         <div class="home-grid">
-          <section class="sheet composer">
-            <div class="section-title"><h2>随手记</h2><span class="tag">仅本机私密</span></div>
+          <section class="sheet paper-sheet composer-sheet composer">
+            <div class="section-title">
+              <h2>记一笔此刻</h2>
+              <div class="inline-actions">
+                <span class="tag">仅本机私密</span>
+                <button id="homeQuickImportBtn" class="quiet mini-btn" type="button">拖放导入文件</button>
+              </div>
+            </div>
             <form id="createRecord">
-              <label for="newTitle">标题 <span class="hint">可简短</span></label>
+              <label for="newTitle">标题 <span class="hint">简短好搜</span></label>
               <input id="newTitle" name="title" required maxlength="512" placeholder="给这段记忆起个名字">
               <label for="newBody">记忆内容</label>
               <textarea id="newBody" name="body" rows="4" required maxlength="1048576" placeholder="今天发生的事、长期偏好、一个决定，或一句值得留住的话……"></textarea>
@@ -158,40 +123,154 @@
                   </div>
                 </div>
               </details>
-              <p class="fine">记录默认仅留在你的电脑上。保存不会自动向任何 AI 助手开放权限。</p>
-              <div class="actions"><button class="primary" type="submit">记下来</button></div>
+              <div class="actions">
+                <span class="fine push-left no-top">保存后仅留在你的本机档案库，不会自动发给任何 AI。</span>
+                <button class="primary" type="submit">记下来</button>
+              </div>
             </form>
           </section>
+
           <aside class="sheet rail">
-            <p class="eyebrow">此处的边界</p>
-            <h2>档案归你，范围由你定。</h2>
-            <p>原文永远留在你的电脑上。只有你挑出的摘要才会进入对应的 AI 通道，随时可查、可停、可撤回。</p>
+            <div class="section-title mb-4">
+              <div>
+                <p class="eyebrow">常用真实动作与实时状态</p>
+                <h2>本机运行一眼看清</h2>
+              </div>
+              <button id="homeHealthRefreshBtn" class="quiet mini-btn" type="button" data-operation="true">检测</button>
+            </div>
+            <p id="homeHealthSummary" class="fine no-top">只展示本机已开启且真实可执行的动作；未连接或未启用的通道绝不伪装成功。</p>
+
+            <div id="homeActionBar" class="home-actions-list" aria-live="polite"></div>
+
             <dl class="counts">
-              <div><dt>人生记录</dt><dd id="recordCount">0</dd></div>
+              <div><dt>全部记录</dt><dd id="recordCount">0</dd></div>
               <div><dt>有效助手</dt><dd id="agentCount">0</dd></div>
               <div><dt>有效授权</dt><dd id="grantCount">0</dd></div>
-              <div><dt>Agent 手记</dt><dd id="noteCount">0</dd></div>
+              <div><dt>助手手记</dt><dd id="noteCount">0</dd></div>
             </dl>
             <p id="pendingSummary" class="fine" hidden></p>
             <p id="unknownAuthorHint" class="fine" hidden></p>
-            <button class="text-link" data-view="privacy" type="button">前往隐私控制台 <span aria-hidden="true">→</span></button>
+            <div class="inline-actions between">
+              <button class="text-link" data-view="settings" data-settings-target="privacy" type="button">隐私与授权总览 <span aria-hidden="true">→</span></button>
+              <button id="homeShowOnboardingBtn" class="quiet mini-btn" type="button" hidden>展开新手引导</button>
+            </div>
           </aside>
         </div>
-        <div class="section-title recent-heading"><h2>最近的记忆</h2><button class="quiet" data-view="archive" type="button">查看全部</button></div>
+
+        <section id="onboardingCard" class="sheet onboarding" hidden>
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">新手上手 · 无需懂编程</p>
+              <h2>按自己的节奏，先留住第一页记忆</h2>
+            </div>
+            <button id="dismissOnboarding" class="quiet" type="button">先收起引导</button>
+          </div>
+          <div id="demoBanner" class="demo-strip demo-strip-top">
+            <div>
+              <strong>第一次来？1 分钟先逛逛完整体验</strong>
+              <p class="fine">一键载入 7 条完全虚构的「青杉手账」示例档案，立刻试试文件馆阅读、时间线回望和敏感保护；逛完可随时一键清空，绝不碰你自己的记录。</p>
+            </div>
+            <button id="loadDemoBtn" class="primary" type="button" data-operation="true">一键载入虚构示例档案</button>
+          </div>
+          <div id="demoLoadedBar" class="demo-strip demo-strip-loaded" hidden>
+            <div>
+              <strong>已载入「青杉手账」虚构示例档案</strong>
+              <p class="fine">可以去「档案」体验分栏阅读与原件核验，去「回忆」翻看时间线，或去「设置 → 隐私授权」查看敏感保护；熟悉后点右侧即可清空演示样本。</p>
+            </div>
+            <div class="inline-actions">
+              <button data-view="archive" class="quiet" type="button">去档案看看</button>
+              <button id="clearDemoBtn" class="quiet" type="button" data-operation="true">清空示例档案</button>
+            </div>
+          </div>
+          <ol class="steps">
+            <li id="stepRecord" class="step">
+              <div class="step-head"><span class="step-badge" id="stepRecordBadge">1</span><strong>写下或载入第 1 条本机记忆</strong></div>
+              <p class="fine">内容只保存在你自己电脑上，默认 100% 私密，不会自动发给任何 AI。</p>
+              <button id="goStepRecord" class="quiet" type="button">去写第一笔</button>
+            </li>
+            <li id="stepAgent" class="step">
+              <div class="step-head"><span class="step-badge" id="stepAgentBadge">2</span><strong>添加第 1 位 AI 助手</strong></div>
+              <p class="fine">在「记忆馆」起个名字创建独立通行证，按向导三步复制粘贴即可连上常用 AI。</p>
+              <button id="goStepAgent" class="quiet" type="button">前往记忆馆</button>
+            </li>
+            <li id="stepGrant" class="step">
+              <div class="step-head"><span class="step-badge" id="stepGrantBadge">3</span><strong>挑选几段摘要授权给它</strong></div>
+              <p class="fine">只有你明确挑出来的摘要，AI 才能看到；还能随时用「检查视角」确认它实际看到了什么。</p>
+              <button id="goStepGrant" class="quiet" type="button">去授权摘要</button>
+            </li>
+          </ol>
+          <details class="quick-help-box">
+            <summary>30 秒看懂续页（新手常见疑问）</summary>
+            <ul>
+              <li><strong>写在这里的日记会被 AI 偷看吗？</strong>不会。所有记录默认「仅本机私密」，没有你明确授权或勾选规则，任何 AI 都读不到一个字。</li>
+              <li><strong>不懂编程、不懂 MCP 也能用吗？</strong>可以。日常记录、整理和备份都在本页面点选完成；想连接 AI 时，打开「记忆馆 → 连接配置」，按步骤复制粘贴即可。</li>
+              <li><strong>误关桌面窗口或标签页怎么办？</strong>托盘绿叶图标可直接重新打开；终端模式下输入字母 <code>o</code> 回车即可重开页面，已连接的 AI 助手不会中断。</li>
+              <li><strong>换电脑或升级软件会丢数据吗？</strong>不会。升级前续页会自动保存备份快照，你也可以在「设置 → 存储与备份」随时一键备份或按三步向导恢复。</li>
+            </ul>
+          </details>
+        </section>
+
+        <div class="section-title recent-heading">
+          <h2>最近的记忆</h2>
+          <div class="inline-actions">
+            <button class="quiet" data-view="memories" type="button">按时间线回望</button>
+            <button class="quiet" data-view="archive" type="button">在档案中浏览全部</button>
+          </div>
+        </div>
         <div id="recent" class="items"></div>
       </section>
 
+      <!-- ==================== 2. 回忆（Memories） ==================== -->
+      <section id="memories" class="view" hidden>
+        <div class="page-head">
+          <div class="page-head-copy">
+            <p class="eyebrow">回忆 · 慢下来翻阅</p>
+            <h1>时间线、书签与连续会话</h1>
+            <p>按年月回望走过的片段，接着上次停下的位置继续读长会话，或随时翻开你固定下来的重要长档案书签。</p>
+          </div>
+          <div id="memoriesSubnav" class="subnav" role="tablist" aria-label="回忆浏览方式">
+            <button type="button" role="tab" data-memories-tab="timeline" aria-selected="true">时间线回望</button>
+            <button type="button" role="tab" data-memories-tab="threads" aria-selected="false">连续会话</button>
+            <button type="button" role="tab" data-memories-tab="bookmarks" aria-selected="false">固定书签</button>
+          </div>
+        </div>
+
+        <div id="memoriesContinueStrip" class="continue-strip sheet" hidden>
+          <div class="section-title mb-0">
+            <div>
+              <strong id="memoriesContinueTitle">继续上次阅读</strong>
+              <p id="memoriesContinueText" class="fine mt-4"></p>
+            </div>
+            <button id="memoriesContinueBtn" class="primary" type="button" data-operation="true">继续连读</button>
+          </div>
+        </div>
+
+        <div id="memoriesTimelinePanel">
+          <div id="memoriesTimelineList" class="items"></div>
+        </div>
+
+        <div id="memoriesThreadsPanel" hidden>
+          <div id="memoriesThreadList" class="items"></div>
+        </div>
+
+        <div id="memoriesBookmarksPanel" hidden>
+          <div id="memoriesBookmarksList" class="items"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. 档案（File Library） ==================== -->
       <section id="archive" class="view" hidden>
         <div class="page-head">
-          <p class="eyebrow">人生档案</p>
-          <div class="section-title">
-            <h1>我的记录</h1>
-            <div class="inline-actions">
-              <button id="exportRecords" class="quiet" type="button" data-operation="true">导出标准 JSON</button>
-              <button data-view="home" class="primary" type="button">写一条记录</button>
-            </div>
+          <div class="page-head-copy">
+            <p class="eyebrow">档案 · 本机文件馆</p>
+            <h1>我的记忆与原件</h1>
+            <p>浏览、检索并直接在暖纸阅读区打开本机原文与文本附件；原件、AI 整理、修订历史与核对授权分栏清晰呈现。需要导入文件时点右侧展开，或直接把文件拖进页面。</p>
           </div>
-          <p>按列表、年月时间线或连续会话翻看你的本机档案；核对助手导入、回看修订历史、确认发言人归属，并核验原件版本。这里展示本机原文，不会自动发给 AI。</p>
+          <div class="inline-actions">
+            <button id="toggleImportDrawer" class="quiet" type="button" aria-expanded="false" aria-controls="importDrawer">导入文件</button>
+            <button id="exportRecords" class="quiet" type="button" data-operation="true">导出标准 JSON</button>
+            <button data-view="home" class="primary" type="button">写一条记录</button>
+          </div>
         </div>
 
         <div id="archiveDemoBar" class="archive-demo-bar" hidden>
@@ -199,36 +278,25 @@
           <button id="clearDemoArchiveBtn" class="quiet mini-btn" type="button" data-operation="true">清空演示样本</button>
         </div>
 
-        <div id="continueReadingStrip" class="continue-strip" hidden>
+        <div id="osDroppedBanner" class="demo-strip" hidden>
           <div>
-            <strong id="continueReadingTitle">继续上次阅读</strong>
-            <p id="continueReadingText" class="fine"></p>
+            <strong>检测到拖放到桌面启动图标的本机文件</strong>
+            <p id="osDroppedText" class="fine"></p>
           </div>
-          <button id="continueReadingBtn" class="primary" type="button" data-operation="true">继续连读</button>
+          <button id="dismissOsDropped" type="button" class="quiet mini-btn">知道了</button>
         </div>
 
-        <div id="bookmarksBar" class="bookmarks-bar sheet" hidden>
-          <div class="section-title compact-title">
-            <strong>我的长档案书签</strong>
-            <span class="hint">点按直接续读，保存在本机档案库</span>
-          </div>
-          <div id="bookmarksList" class="quick-chips"></div>
-        </div>
-
-        <section class="sheet import-panel">
+        <!-- 折叠式导入抽屉：默认收起，释放 1366 首屏给档案列表与阅读区 -->
+        <section id="importDrawer" class="sheet import-panel import-drawer" hidden>
           <div class="section-title">
             <div>
               <h2>拖放或选择导入本机文件</h2>
               <p class="fine">支持把文件直接拖进下方虚线框，或点选单份/多份文件（单文件最大 8 MiB，绝不扫描电脑其他目录）。原件与事实记录、AI 整理手记严格分离。</p>
             </div>
-            <button id="copyAgentOrganizePrompt" type="button" class="quiet" title="复制一段通用整理说明，交给你自己的 AI 助手把杂乱聊天或文档整理为续页标准 JSON">复制给 AI 助手整理指令</button>
-          </div>
-          <div id="osDroppedBanner" class="demo-strip" hidden>
-            <div>
-              <strong>检测到拖放到桌面启动图标的本机文件</strong>
-              <p id="osDroppedText" class="fine"></p>
+            <div class="inline-actions">
+              <button id="copyAgentOrganizePrompt" type="button" class="quiet" title="复制一段通用整理说明，交给你自己的 AI 助手把杂乱聊天或文档整理为续页标准 JSON">复制给 AI 助手整理指令</button>
+              <button id="closeImportDrawer" type="button" class="quiet mini-btn">收起</button>
             </div>
-            <button id="dismissOsDropped" type="button" class="quiet mini-btn">知道了</button>
           </div>
           <div id="importDropzone" class="dropzone" tabindex="0" role="region" aria-label="拖放文件导入区域">
             <strong id="dropzoneTitle">将任意文件拖放到这里，或点击下方按钮选择</strong>
@@ -264,6 +332,33 @@
             <div class="actions"><button id="importSubmit" type="submit" class="primary" disabled>预览并导入</button></div>
           </form>
         </section>
+
+        <!-- 非混合口径分类汇总卡（每类独立单位，绝不把不同类型混加） -->
+        <div id="librarySummaryBar" class="library-summary-grid" aria-label="档案分类汇总（各类独立计数）"></div>
+
+        <details id="sourceBreakdownDrawer" class="source-breakdown" hidden>
+          <summary id="sourceBreakdownSummary">按来源渠道查看分布</summary>
+          <div id="sourceBreakdownGrid" class="source-breakdown-grid"></div>
+        </details>
+
+        <div id="continueReadingStrip" class="continue-strip sheet" hidden>
+          <div class="section-title mb-0">
+            <div>
+              <strong id="continueReadingTitle">继续上次阅读</strong>
+              <p id="continueReadingText" class="fine mt-4"></p>
+            </div>
+            <button id="continueReadingBtn" class="primary" type="button" data-operation="true">继续连读</button>
+          </div>
+        </div>
+
+        <div id="bookmarksBar" class="bookmarks-bar sheet" hidden>
+          <div class="section-title compact-title">
+            <strong>我的长档案书签</strong>
+            <span class="hint">点按直接续读，保存在本机档案库</span>
+          </div>
+          <div id="bookmarksList" class="quick-chips"></div>
+        </div>
+
         <section id="pendingQueueCard" class="sheet pending-queue" hidden>
           <div class="section-title">
             <div>
@@ -277,10 +372,11 @@
           </div>
           <div id="pendingBatchList" class="items compact-list"></div>
         </section>
+
         <div class="sheet filter">
           <div class="filter-bar">
             <div class="filter-search">
-              <label for="search">在本机搜索记录 <span class="hint">按 / 快捷键聚焦</span></label>
+              <label for="search">在本机搜索档案 <span class="hint">按 / 快捷键聚焦</span></label>
               <input type="search" id="search" maxlength="256" placeholder="搜标题、内容、文件夹、参与人或标签（支持空格多词）">
             </div>
             <div class="filter-controls">
@@ -290,6 +386,7 @@
                 <option value="pending_review">待核对助手导入</option>
                 <option value="unknown_author">作者/归属待确认</option>
                 <option value="protected">受敏感/拒绝保护</option>
+                <option value="attachments">原件与附件档案</option>
                 <option value="fact">本人事实</option>
                 <option value="reflection">随想感悟</option>
                 <option value="agent_inferred">助手整理或推断</option>
@@ -302,12 +399,13 @@
                 <option value="occurred_desc">发生日期：新 → 旧</option>
                 <option value="occurred_asc">发生日期：旧 → 新</option>
               </select>
-              <button id="toggleTimeline" class="quiet" type="button">时间线回望</button>
-              <button id="toggleThreadsView" class="quiet" type="button">连续会话目录</button>
+              <button id="toggleTimeline" class="quiet" type="button">时间线分组</button>
+              <button id="toggleThreadsView" class="quiet" type="button">连续会话</button>
             </div>
           </div>
           <div class="quick-chips" aria-label="快捷筛选">
             <button type="button" class="preset-chip active" data-archive-chip="all">全部</button>
+            <button type="button" class="preset-chip" data-archive-chip="attachments">原件附件</button>
             <button type="button" class="preset-chip" data-archive-chip="pending_review">待核对</button>
             <button type="button" class="preset-chip" data-archive-chip="unknown_author">待确认归属</button>
             <button type="button" class="preset-chip" data-archive-chip="protected">敏感保护</button>
@@ -317,599 +415,836 @@
             <button id="clearArchiveSearch" type="button" class="quiet mini-btn" hidden>清空筛选</button>
           </div>
         </div>
+
         <div id="threadList" class="items" hidden></div>
-        <div id="recordList" class="items"></div>
+
+        <!-- 主从分栏文件馆：左列表 / 右暖纸阅读预览区（窄屏自动切为列表↔全文阅读） -->
+        <div id="librarySplit" class="library-split">
+          <div class="library-list-col">
+            <div id="recordList" class="library-list-scroll"></div>
+          </div>
+          <aside id="libraryReader" class="library-reader" aria-label="档案阅读与核验区">
+            <button id="readerMobileBack" class="quiet mini-btn reader-mobile-back" type="button">← 返回档案列表</button>
+            <div id="readerEmpty" class="empty empty-plain">
+              <strong>选择一条档案，在此安静阅读</strong>
+              <p>左侧点选任意记录或原件，右侧会展示暖纸原文、文本附件直读、AI 整理与摘要、版本历史及授权核对。</p>
+            </div>
+            <div id="readerContent" hidden>
+              <div class="reader-header">
+                <div class="reader-title-row">
+                  <h2 id="readerTitle" class="reader-title"></h2>
+                  <div id="readerActionsRow" class="inline-actions"></div>
+                </div>
+                <div id="readerSubtitle" class="reader-subtitle"></div>
+                <div id="readerTagsRow" class="tag-group mt-8"></div>
+              </div>
+              <div class="reader-layer-bar">
+                <div id="readerLayerNav" class="subnav" role="tablist" aria-label="信息分层视图">
+                  <button type="button" role="tab" data-reader-layer="original" aria-selected="true">原件与正文</button>
+                  <button type="button" role="tab" data-reader-layer="derived" aria-selected="false">AI 整理与摘要</button>
+                  <button type="button" role="tab" data-reader-layer="history" aria-selected="false">版本历史</button>
+                  <button type="button" role="tab" data-reader-layer="privacy" aria-selected="false">核对与授权</button>
+                </div>
+                <button id="readerFontQuickBtn" class="quiet mini-btn" type="button">大字号阅读</button>
+              </div>
+
+              <div id="readerLayerOriginal" class="reader-layer-panel">
+                <div id="readerBodyText" class="reader-body-text"></div>
+                <div id="readerAttachmentBox" class="reader-attachment-box" hidden>
+                  <div class="section-title mb-4">
+                    <strong id="readerAttachmentTitle">原件附件</strong>
+                    <div class="inline-actions">
+                      <button id="readerAttachmentVerifyBtn" class="quiet mini-btn" type="button">原件核验</button>
+                      <button id="readerAttachmentDownloadBtn" class="quiet mini-btn" type="button" data-operation="true">下载原件</button>
+                    </div>
+                  </div>
+                  <p id="readerAttachmentMeta" class="meta no-top"></p>
+                  <pre id="readerAttachmentPre" class="reader-attachment-pre" hidden></pre>
+                </div>
+              </div>
+
+              <div id="readerLayerDerived" class="reader-layer-panel" hidden>
+                <div id="readerDerivedContent"></div>
+              </div>
+
+              <div id="readerLayerHistory" class="reader-layer-panel" hidden>
+                <div id="readerHistoryContent"></div>
+              </div>
+
+              <div id="readerLayerPrivacy" class="reader-layer-panel" hidden>
+                <div id="readerPrivacyContent"></div>
+              </div>
+
+              <details id="readerTechMetaDrawer" class="tech-meta-drawer">
+                <summary>技术与存证详情（记录 ID、SHA-256、来源渠道、连续会话键）</summary>
+                <div id="readerTechMetaGrid" class="tech-meta-grid"></div>
+              </details>
+            </div>
+          </aside>
+        </div>
       </section>
 
-      <section id="notes" class="view" hidden>
-        <div class="page-head">
-          <p class="eyebrow">Agent 自主手记与跨助手交接</p>
-          <h1>Agent 手记</h1>
-          <p>由已开启手记权限的助手自主撰写与修订：想说但没说的话、独立反思、建议、待探索问题与交接备忘。手记与本人事实严格分层，默认仅作者助手与机主可见，经你显式授权后才可交接给另一位助手。</p>
-        </div>
-        <div class="boundary sheet">
-          <strong>防串扰与出处隔离</strong>
-          <p>每条手记均记录不可伪造的作者 Agent 身份与完整修订历史，并自动执行本地隐私与提示注入风险检查。作者修改、归档或撤回手记时，旧版跨 Agent 交接授权自动失效。</p>
-        </div>
-        <div class="sheet filter filter-bar notes-filter">
-          <div class="filter-search">
-            <label for="noteSearch">检索手记</label>
-            <input type="search" id="noteSearch" maxlength="256" placeholder="标题、正文或标签">
-          </div>
-          <div class="filter-controls">
-            <label for="noteFilterType">类型</label>
-            <select id="noteFilterType">
-              <option value="all">全部类型</option>
-              <option value="unsaid">想说但没说的话</option>
-              <option value="reflection">独立反思</option>
-              <option value="suggestion">建议</option>
-              <option value="open_question">待探索问题</option>
-              <option value="handoff">交接备忘</option>
-            </select>
-            <select id="noteFilterAuthor" aria-label="按作者筛选">
-              <option value="all">全部作者</option>
-            </select>
-          </div>
-        </div>
-        <div id="noteList" class="items"></div>
-
-        <section class="sheet grant-create">
-          <h2>授权跨 Agent 手记交接</h2>
-          <p>将某位助手的一条手记（或你编辑脱敏后的版本）显式交接给另一位助手。可选择仅按需读取，或写入目标助手的启动记忆简报。</p>
-          <form id="createNoteGrant">
-            <div class="split">
-              <div><label for="noteGrantNote">关联手记</label><select id="noteGrantNote" required></select></div>
-              <div><label for="noteGrantReader">目标接收 Agent（不含原作者）</label><select id="noteGrantReader" required></select></div>
-            </div>
-            <p id="noteGrantInfo" class="fine">请先选择关联手记与目标接收 Agent。</p>
-            <div class="section-title compact-title">
-              <label for="noteGrantExcerpt">授权交接内容（由你复核或编辑）</label>
-              <button id="fillNoteBody" type="button" class="quiet">填入当前手记正文以供审阅</button>
-            </div>
-            <textarea id="noteGrantExcerpt" rows="4" maxlength="8192" required placeholder="输入经你确认可交接给目标 Agent 的文字。"></textarea>
-            <div class="split">
-              <div>
-                <label for="noteGrantTtl">交接授权有效期</label>
-                <select id="noteGrantTtl">
-                  <option value="">不自动过期（手记修改、归档或撤回失效）</option>
-                  <option value="24">24 小时后自动失效</option>
-                  <option value="168">7 天后自动失效</option>
-                  <option value="720">30 天后自动失效</option>
-                </select>
-              </div>
-              <div class="checkbox-stack">
-                <label class="checkbox-line" for="noteGrantInBrief">
-                  <input id="noteGrantInBrief" type="checkbox">
-                  <span>写入目标 Agent 的启动记忆简报（brief）</span>
-                </label>
-                <label class="checkbox-line" for="noteGrantShareAuthor">
-                  <input id="noteGrantShareAuthor" type="checkbox" checked>
-                  <span>向目标 Agent 标明原作者名称</span>
-                </label>
-              </div>
-            </div>
-            <div id="noteScanBox" class="scan-box" hidden>
-              <div class="section-title"><strong id="noteScanHeading">交接出站风险检查结果</strong><button id="applyNoteRedacted" type="button" class="quiet" hidden>填入规则脱敏预览</button></div>
-              <p id="noteScanDetail" class="meta"></p>
-              <p id="noteScanDisclaimer" class="fine"></p>
-            </div>
-            <div class="actions">
-              <button id="scanNoteExcerpt" type="button" class="quiet" data-operation="true">出站隐私预检</button>
-              <button id="noteGrantSubmit" class="primary" type="submit" disabled>预览并授权交接</button>
-            </div>
-          </form>
-        </section>
-        <div class="section-title subsection"><h2>已授权的跨 Agent 手记交接</h2><span class="hint">按手记版本锁定</span></div>
-        <div id="noteGrantList" class="items"></div>
-      </section>
-
+      <!-- ==================== 4. 记忆馆（Memory Hall：AI 接入 · 摘要交接 · 助手手记） ==================== -->
       <section id="bridge" class="view" hidden>
         <div class="page-head">
-          <p class="eyebrow">记忆桥</p>
-          <h1>连接你的 AI 助手</h1>
-          <p>不懂技术配置也能一步步连上：先给助手起个名字领取一次性通行证，再点「连接配置」照步骤复制粘贴，最后用「检查视角与试搜」亲眼确认它只能看到你授权的那几段摘要。</p>
+          <div class="page-head-copy">
+            <p class="eyebrow">记忆馆 · 跨 AI 记忆协同</p>
+            <h1>连接助手、授权摘要与交接手记</h1>
+            <p>给每位 AI 助手发一把独立通行证，挑出允许它读的那几段摘要，并在换 AI 时把记忆范围与手记安全交接过去。</p>
+          </div>
+          <div id="bridgeSubnav" class="subnav" role="tablist" aria-label="记忆馆分区">
+            <button id="bridgeTabAgents" type="button" role="tab" data-bridge-tab="agents" aria-selected="true">AI 助手与接入</button>
+            <button id="bridgeTabGrants" type="button" role="tab" data-bridge-tab="grants" aria-selected="false">摘要授权与交接</button>
+            <button id="bridgeTabNotes" type="button" role="tab" data-bridge-tab="notes" aria-selected="false">助手手记</button>
+          </div>
         </div>
 
-        <ol class="wizard-steps" aria-label="连接助手三步流程">
-          <li><strong>① 创建独立通行证</strong><span>在下方起个易辨认的名字（如「日常写作助手」），复制只显示一次的令牌。</span></li>
-          <li><strong>② 粘贴进 AI 客户端</strong><span>点击助手卡片上的「连接配置」，选你用的客户端，一键复制粘贴即可。</span></li>
-          <li><strong>③ 授权并试搜核对</strong><span>挑几段摘要授权后，点「检查视角与试搜」，亲眼验证未授权内容不会露出。</span></li>
-        </ol>
+        <div id="bridgeAgentsPane">
+          <ol class="wizard-steps" aria-label="连接助手三步流程">
+            <li><strong>① 创建独立通行证</strong><span>起个易辨认的名字（如「日常写作助手」），复制只显示一次的令牌。</span></li>
+            <li><strong>② 粘贴进 AI 客户端</strong><span>点击助手卡片上的「连接配置」，选你用的客户端，一键复制粘贴即可。</span></li>
+            <li><strong>③ 授权并试搜核对</strong><span>挑几段摘要授权后，点「检查视角与试搜」，亲眼验证未授权内容不会露出。</span></li>
+          </ol>
 
-        <section class="sheet">
-          <h2>创建 Agent</h2>
-          <form id="createAgent">
-            <div class="split">
-              <div><label for="agentName">助手名称</label><input id="agentName" maxlength="512" required placeholder="例如 日常写作助手 或 Codex"></div>
-              <div>
-                <label for="agentZone">接入方式（安全区域）</label>
-                <select id="agentZone">
-                  <option value="local_stdio">本机电脑客户端直连（最推荐，默认）</option>
-                  <option value="cloud_llm">本机连接但调用云端大模型（发送前提醒脱敏）</option>
-                  <option value="cloud_remote">独立远程云端服务（需单独部署网关）</option>
-                </select>
+          <section class="sheet">
+            <h2>创建 AI 助手</h2>
+            <form id="createAgent">
+              <div class="split">
+                <div><label for="agentName">助手名称</label><input id="agentName" maxlength="512" required placeholder="例如 日常写作助手 或 Codex"></div>
+                <div>
+                  <label for="agentZone">接入方式（安全区域）</label>
+                  <select id="agentZone">
+                    <option value="local_stdio">本机电脑客户端直连（最推荐，默认）</option>
+                    <option value="cloud_llm">本机连接但调用云端大模型（发送前提醒脱敏）</option>
+                    <option value="cloud_remote">独立远程云端服务（需单独部署网关）</option>
+                  </select>
+                </div>
+              </div>
+              <details class="advanced-box">
+                <summary>可选设置：快捷权限预设、模型/设备标注与限流</summary>
+                <div class="split">
+                  <div>
+                    <label for="agentPreset">权限预设 <span class="hint">可选，按常见场景一键配好</span></label>
+                    <select id="agentPreset">
+                      <option value="">不套用预设（按上方接入方式默认配置）</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="agentPurpose">用途范围 <span class="hint">可选</span></label>
+                    <input id="agentPurpose" maxlength="256" placeholder="例如 仅协助整理读书与写作笔记">
+                  </div>
+                </div>
+                <div class="split-3">
+                  <div><label for="agentModel">模型标识 <span class="hint">可选</span></label><input id="agentModel" maxlength="128" placeholder="例如 Claude / GPT / DeepSeek"></div>
+                  <div><label for="agentDevice">设备名称 <span class="hint">可选</span></label><input id="agentDevice" maxlength="128" placeholder="例如 书房笔记本"></div>
+                  <div><label for="agentRpm">每分钟请求上限 <span class="hint">1–600</span></label><input id="agentRpm" type="number" min="1" max="600" value="60"></div>
+                </div>
+              </details>
+              <p class="fine">每个助手都有独立钥匙，随时可单独撤销。本机令牌会被独立云端网关拒绝，请勿把令牌发到公开聊天中。</p>
+              <div class="actions"><button class="primary" type="submit">创建独立令牌</button></div>
+            </form>
+            <div id="tokenPanel" class="secret-box" hidden>
+              <h3 id="tokenPanelTitle">新 Agent 令牌 · 仅这一次展示</h3>
+              <p class="fine">这是该助手的一次性通行证，请先复制保存好，再点「打开连接配置向导」查看粘贴位置。离开页面或点「我已保存」后会立即从屏幕清除。</p>
+              <code id="oneTimeToken" class="secret" tabindex="0"></code>
+              <div class="actions">
+                <button id="copyToken" type="button">复制令牌</button>
+                <button id="copyTokenPs" type="button" class="quiet">复制 PowerShell 环境变量</button>
+                <button id="copyTokenSh" type="button" class="quiet">复制 macOS/Linux export</button>
+                <button id="openWizardAfterCreate" type="button" class="quiet" hidden>下一步：打开连接配置向导</button>
+                <button id="hideToken" class="primary" type="button">我已保存</button>
               </div>
             </div>
-            <details class="advanced-box">
-              <summary>可选设置：快捷权限预设、模型/设备标注与限流</summary>
+          </section>
+
+          <div class="section-title subsection"><h2>已创建助手</h2><span class="hint">连接配置、视角试搜、导入与手记分别管理</span></div>
+          <div id="agentList" class="items"></div>
+        </div>
+
+        <div id="bridgeGrantsPane" hidden>
+          <section class="sheet grant-create no-top" id="grantCreateSection">
+            <h2>授予一条独立摘要</h2>
+            <p>你填写的这段文字才是对这位助手开放的内容。默认仅在对话需要时被搜到；选择「启动简报槽位」后，每次新开对话时 AI 会自动先了解这段背景。若需按文件夹或标签批量授权，可前往「设置 → 隐私授权」。</p>
+            <form id="createGrant">
+              <div class="split">
+                <div><label for="grantAgent">选择 Agent</label><select id="grantAgent" required></select></div>
+                <div><label for="grantRecord">关联本机记录</label><select id="grantRecord" required></select></div>
+              </div>
+              <p id="grantRecordInfo" class="fine">请先选择关联记录。</p>
+              <div id="grantRecordRef" class="ref-card" hidden>
+                <div class="section-title">
+                  <strong id="grantRefTitle">本机原文对照（仅本机参考，不会自动发送）</strong>
+                  <button id="copyRecordToExcerpt" type="button" class="quiet mini-btn">复制原文到草稿供删改</button>
+                </div>
+                <p id="grantRefMeta" class="meta"></p>
+                <p id="grantRefBody" class="body ref-body"></p>
+              </div>
+              <label for="excerpt">明确授权的摘要</label>
+              <textarea id="excerpt" rows="5" maxlength="8192" required placeholder="由你写出这位助手可以接收的摘要。不会自动填入原文。"></textarea>
+              <div class="preset-bar" aria-label="快捷授权预设">
+                <span class="hint">快捷填充槽位与时效（不改写摘要）：</span>
+                <button type="button" class="preset-chip" data-grant-preset="ondemand">仅按需检索</button>
+                <button type="button" class="preset-chip" data-grant-preset="pref_long">偏好·长期</button>
+                <button type="button" class="preset-chip" data-grant-preset="recent_7d">近期·7天</button>
+                <button type="button" class="preset-chip" data-grant-preset="active_7d">进行中·7天</button>
+                <button type="button" class="preset-chip" data-grant-preset="temp_24h">按需·24小时</button>
+              </div>
               <div class="split">
                 <div>
-                  <label for="agentPreset">权限预设 <span class="hint">可选，按常见场景一键配好</span></label>
-                  <select id="agentPreset">
-                    <option value="">不套用预设（按上方接入方式默认配置）</option>
+                  <label for="grantBriefSlot">启动简报归类（轻量 Brief 槽位）</label>
+                  <select id="grantBriefSlot">
+                    <option value="">仅按需检索（不进启动简报，默认）</option>
+                    <option value="preferences">长期偏好与习惯（每次开聊先了解）</option>
+                    <option value="recent">近期重要动态（每次开聊先了解）</option>
+                    <option value="active">进行中事项（每次开聊先了解）</option>
                   </select>
                 </div>
                 <div>
-                  <label for="agentPurpose">用途范围 <span class="hint">可选</span></label>
-                  <input id="agentPurpose" maxlength="256" placeholder="例如 仅协助整理读书与写作笔记">
+                  <label for="grantBriefPriority">简报排序优先级 <span class="hint">0–100，越大越靠前</span></label>
+                  <input id="grantBriefPriority" type="number" min="0" max="100" value="0">
                 </div>
               </div>
-              <div class="split-3">
-                <div><label for="agentModel">模型标识 <span class="hint">可选</span></label><input id="agentModel" maxlength="128" placeholder="例如 Claude / GPT / DeepSeek"></div>
-                <div><label for="agentDevice">设备名称 <span class="hint">可选</span></label><input id="agentDevice" maxlength="128" placeholder="例如 书房笔记本"></div>
-                <div><label for="agentRpm">每分钟请求上限 <span class="hint">1–600</span></label><input id="agentRpm" type="number" min="1" max="600" value="60"></div>
+              <details class="advanced-box">
+                <summary>进阶选项：有效期、出处标签与年月时间桶（可选）</summary>
+                <div class="split">
+                  <div>
+                    <label for="grantTtl">授权有效期</label>
+                    <select id="grantTtl">
+                      <option value="">不自动过期（手动撤回或编辑失效）</option>
+                      <option value="24">24 小时后自动失效</option>
+                      <option value="168">7 天后自动失效</option>
+                      <option value="720">30 天后自动失效</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="grantCitation">可选出处标签 <span class="hint">默认不返回</span></label>
+                    <input id="grantCitation" maxlength="160" placeholder="例如 书房笔记·2026秋">
+                  </div>
+                </div>
+                <label class="checkbox-line" for="grantShareBucket">
+                  <input id="grantShareBucket" type="checkbox">
+                  <span>额外向该助手附带年月时间桶（YYYY-MM）及记录性质（本人事实/助手推断），默认不附带</span>
+                </label>
+              </details>
+              <div id="scanBox" class="scan-box" hidden>
+                <div class="section-title"><strong id="scanHeading">出站风险检查结果</strong><button id="applyRedacted" type="button" class="quiet" hidden>填入规则脱敏预览</button></div>
+                <p id="scanDetail" class="meta"></p>
+                <p id="scanDisclaimer" class="fine"></p>
               </div>
-            </details>
-            <p class="fine">每个助手都有独立钥匙，随时可单独撤销。本机令牌会被独立云端网关拒绝，请勿把令牌发到公开聊天中。</p>
-            <div class="actions"><button class="primary" type="submit">创建独立令牌</button></div>
-          </form>
-          <div id="tokenPanel" class="secret-box" hidden>
-            <h3 id="tokenPanelTitle">新 Agent 令牌 · 仅这一次展示</h3>
-            <p class="fine">这是该助手的一次性通行证，请先复制保存好，再点「打开连接配置向导」查看粘贴位置。离开页面或点「我已保存」后会立即从屏幕清除。</p>
-            <code id="oneTimeToken" class="secret" tabindex="0"></code>
-            <div class="actions">
-              <button id="copyToken" type="button">复制令牌</button>
-              <button id="copyTokenPs" type="button" class="quiet">复制 PowerShell 环境变量</button>
-              <button id="copyTokenSh" type="button" class="quiet">复制 macOS/Linux export</button>
-              <button id="openWizardAfterCreate" type="button" class="quiet" hidden>下一步：打开连接配置向导</button>
-              <button id="hideToken" class="primary" type="button">我已保存</button>
-            </div>
-          </div>
-        </section>
-        <div class="section-title subsection"><h2>已创建助手</h2><span class="hint">连接配置、视角试搜、导入与手记分别管理</span></div>
-        <div id="agentList" class="items"></div>
+              <p class="fine">当前选择只针对一位助手与一条记录。保存前还会让你逐字核对具体摘要。</p>
+              <div class="actions">
+                <button id="scanExcerpt" type="button" class="quiet" data-operation="true">出站隐私预检</button>
+                <button id="grantSubmit" class="primary" type="submit" disabled>预览并授权</button>
+              </div>
+            </form>
+          </section>
 
-        <section class="sheet grant-create" id="grantCreateSection">
-          <h2>授予一条独立摘要</h2>
-          <p>你填写的这段文字才是对这位助手开放的内容。默认仅在对话需要时被搜到；选择「启动简报槽位」后，每次新开对话时 AI 会自动先了解这段背景。若需按文件夹或标签批量授权，可前往「隐私控制台」。</p>
-          <form id="createGrant">
-            <div class="split">
-              <div><label for="grantAgent">选择 Agent</label><select id="grantAgent" required></select></div>
-              <div><label for="grantRecord">关联本机记录</label><select id="grantRecord" required></select></div>
-            </div>
-            <p id="grantRecordInfo" class="fine">请先选择关联记录。</p>
-            <div id="grantRecordRef" class="ref-card" hidden>
-              <div class="section-title">
-                <strong id="grantRefTitle">本机原文对照（仅本机参考，不会自动发送）</strong>
-                <button id="copyRecordToExcerpt" type="button" class="quiet mini-btn">复制原文到草稿供删改</button>
-              </div>
-              <p id="grantRefMeta" class="meta"></p>
-              <p id="grantRefBody" class="body ref-body"></p>
-            </div>
-            <label for="excerpt">明确授权的摘要</label>
-            <textarea id="excerpt" rows="5" maxlength="8192" required placeholder="由你写出这位助手可以接收的摘要。不会自动填入原文。"></textarea>
-            <div class="preset-bar" aria-label="快捷授权预设">
-              <span class="hint">快捷填充槽位与时效（不改写摘要）：</span>
-              <button type="button" class="preset-chip" data-grant-preset="ondemand">仅按需检索</button>
-              <button type="button" class="preset-chip" data-grant-preset="pref_long">偏好·长期</button>
-              <button type="button" class="preset-chip" data-grant-preset="recent_7d">近期·7天</button>
-              <button type="button" class="preset-chip" data-grant-preset="active_7d">进行中·7天</button>
-              <button type="button" class="preset-chip" data-grant-preset="temp_24h">按需·24小时</button>
-            </div>
-            <div class="split">
+          <section class="sheet grant-create" id="handoffCard">
+            <div class="section-title">
               <div>
-                <label for="grantBriefSlot">启动简报归类（轻量 Brief 槽位）</label>
-                <select id="grantBriefSlot">
-                  <option value="">仅按需检索（不进启动简报，默认）</option>
-                  <option value="preferences">长期偏好与习惯（每次开聊先了解）</option>
-                  <option value="recent">近期重要动态（每次开聊先了解）</option>
-                  <option value="active">进行中事项（每次开聊先了解）</option>
+                <h2>换 AI 快速交接（复用已有摘要范围）</h2>
+                <p class="fine">当你更换新助手时，不必一条条重选：先预览旧助手当前开放的摘要清单，再一键复制到新助手。绝不复制令牌，也绝不会绕过「敏感保护 / 单条拒绝」。</p>
+              </div>
+            </div>
+            <div class="split">
+              <div><label for="handoffSourceAgent">从哪位旧助手交接</label><select id="handoffSourceAgent"></select></div>
+              <div><label for="handoffTargetAgent">交接给哪位新助手</label><select id="handoffTargetAgent"></select></div>
+            </div>
+            <label class="checkbox-line" for="handoffIncludeNotes">
+              <input id="handoffIncludeNotes" type="checkbox">
+              <span>同时交接该助手持有的跨 Agent 交接手记及其撰写的「交接备忘」手记（按当前版本锁定，绝不复制令牌）</span>
+            </label>
+            <div id="handoffPreviewBox" class="preview-box" hidden></div>
+            <div class="actions">
+              <button id="handoffPreviewBtn" type="button" class="quiet" data-operation="true">预览可交接范围</button>
+              <button id="handoffApplyBtn" type="button" class="primary" data-operation="true">确认交接给新助手</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="bridgeNotesPane" hidden>
+          <section id="notes">
+            <div class="boundary sheet mb-14">
+              <strong>防串扰与出处隔离</strong>
+              <p>每条手记均记录不可伪造的作者 Agent 身份与完整修订历史，并自动执行本地隐私与提示注入风险检查。手记与本人事实严格分层，默认仅作者助手与机主可见；作者修改、归档或撤回手记时，旧版跨 Agent 交接授权自动失效。</p>
+            </div>
+            <div class="sheet filter filter-bar notes-filter">
+              <div class="filter-search">
+                <label for="noteSearch">检索手记</label>
+                <input type="search" id="noteSearch" maxlength="256" placeholder="标题、正文或标签">
+              </div>
+              <div class="filter-controls">
+                <label for="noteFilterType">类型</label>
+                <select id="noteFilterType">
+                  <option value="all">全部类型</option>
+                  <option value="unsaid">想说但没说的话</option>
+                  <option value="reflection">独立反思</option>
+                  <option value="suggestion">建议</option>
+                  <option value="open_question">待探索问题</option>
+                  <option value="handoff">交接备忘</option>
                 </select>
-              </div>
-              <div>
-                <label for="grantBriefPriority">简报排序优先级 <span class="hint">0–100，越大越靠前</span></label>
-                <input id="grantBriefPriority" type="number" min="0" max="100" value="0">
-              </div>
-            </div>
-            <details class="advanced-box">
-              <summary>进阶选项：有效期、出处标签与年月时间桶（可选）</summary>
-              <div class="split">
-                <div>
-                  <label for="grantTtl">授权有效期</label>
-                  <select id="grantTtl">
-                    <option value="">不自动过期（手动撤回或编辑失效）</option>
-                    <option value="24">24 小时后自动失效</option>
-                    <option value="168">7 天后自动失效</option>
-                    <option value="720">30 天后自动失效</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="grantCitation">可选出处标签 <span class="hint">默认不返回</span></label>
-                  <input id="grantCitation" maxlength="160" placeholder="例如 书房笔记·2026秋">
-                </div>
-              </div>
-              <label class="checkbox-line" for="grantShareBucket">
-                <input id="grantShareBucket" type="checkbox">
-                <span>额外向该助手附带年月时间桶（YYYY-MM）及记录性质（本人事实/助手推断），默认不附带</span>
-              </label>
-            </details>
-            <div id="scanBox" class="scan-box" hidden>
-              <div class="section-title"><strong id="scanHeading">出站风险检查结果</strong><button id="applyRedacted" type="button" class="quiet" hidden>填入规则脱敏预览</button></div>
-              <p id="scanDetail" class="meta"></p>
-              <p id="scanDisclaimer" class="fine"></p>
-            </div>
-            <p class="fine">当前选择只针对一位助手与一条记录。保存前还会让你逐字核对具体摘要。</p>
-            <div class="actions">
-              <button id="scanExcerpt" type="button" class="quiet" data-operation="true">出站隐私预检</button>
-              <button id="grantSubmit" class="primary" type="submit" disabled>预览并授权</button>
-            </div>
-          </form>
-        </section>
-
-        <section class="sheet grant-create" id="handoffCard">
-          <div class="section-title">
-            <div>
-              <h2>换 AI 快速交接（复用已有摘要范围）</h2>
-              <p class="fine">当你更换新助手时，不必一条条重选：先预览旧助手当前开放的摘要清单，再一键复制到新助手。绝不复制令牌，也绝不会绕过「敏感保护 / 单条拒绝」。</p>
-            </div>
-          </div>
-          <div class="split">
-            <div><label for="handoffSourceAgent">从哪位旧助手交接</label><select id="handoffSourceAgent"></select></div>
-            <div><label for="handoffTargetAgent">交接给哪位新助手</label><select id="handoffTargetAgent"></select></div>
-          </div>
-          <div id="handoffPreviewBox" class="preview-box" hidden></div>
-          <div class="actions">
-            <button id="handoffPreviewBtn" type="button" class="quiet" data-operation="true">预览可交接摘要</button>
-            <button id="handoffApplyBtn" type="button" class="primary" data-operation="true">确认交接给新助手</button>
-          </div>
-        </section>
-
-        <details id="scopedTokenDrawer" class="sheet grant-create advanced-drawer">
-          <summary>进阶：签发短时窄作用域会话令牌（远程云端网关推荐）</summary>
-          <p class="fine">为远程云端网关或临时会话签发有时效、仅含所需子权限的短期令牌（rl_st_...），降低主令牌暴露面。不可越权超过父 Agent 自身权限。</p>
-          <form id="createScopedToken">
-            <div class="split">
-              <div><label for="scopedAgent">所属 Agent</label><select id="scopedAgent" required></select></div>
-              <div>
-                <label for="scopedTtl">有效期</label>
-                <select id="scopedTtl">
-                  <option value="30">30 分钟</option>
-                  <option value="120" selected>2 小时</option>
-                  <option value="1440">24 小时</option>
-                  <option value="10080">7 天（上限）</option>
+                <select id="noteFilterAuthor" aria-label="按作者筛选">
+                  <option value="all">全部作者</option>
                 </select>
               </div>
             </div>
-            <div class="split">
-              <div><label for="scopedLabel">会话标签 <span class="hint">可选</span></label><input id="scopedLabel" maxlength="128" placeholder="例如 Antigravity-周末回顾"></div>
-              <div class="scope-checks">
-                <span class="field-label">允许子作用域</span>
-                <div class="inline-checks">
-                  <label><input type="checkbox" name="scopeOpt" value="brief" checked> brief</label>
-                  <label><input type="checkbox" name="scopeOpt" value="read" checked> read</label>
-                  <label><input type="checkbox" name="scopeOpt" value="notes_read"> notes_read</label>
-                  <label><input type="checkbox" name="scopeOpt" value="notes_write"> notes_write</label>
-                  <label><input type="checkbox" name="scopeOpt" value="import"> import</label>
+            <div id="noteList" class="items"></div>
+
+            <section class="sheet grant-create">
+              <h2>授权跨 Agent 手记交接</h2>
+              <p>将某位助手的一条手记（或你编辑脱敏后的版本）显式交接给另一位助手。可选择仅按需读取，或写入目标助手的启动记忆简报。</p>
+              <form id="createNoteGrant">
+                <div class="split">
+                  <div><label for="noteGrantNote">关联手记</label><select id="noteGrantNote" required></select></div>
+                  <div><label for="noteGrantReader">目标接收 Agent（不含原作者）</label><select id="noteGrantReader" required></select></div>
                 </div>
-              </div>
-            </div>
-            <div class="actions"><button id="scopedTokenSubmit" class="primary" type="submit" disabled>签发短时令牌</button></div>
-          </form>
-          <div id="scopedTokenList" class="items compact-list"></div>
-        </details>
+                <p id="noteGrantInfo" class="fine">请先选择关联手记与目标接收 Agent。</p>
+                <div class="section-title compact-title">
+                  <label for="noteGrantExcerpt">授权交接内容（由你复核或编辑）</label>
+                  <button id="fillNoteBody" type="button" class="quiet">填入当前手记正文以供审阅</button>
+                </div>
+                <textarea id="noteGrantExcerpt" rows="4" maxlength="8192" required placeholder="输入经你确认可交接给目标 Agent 的文字。"></textarea>
+                <div class="split">
+                  <div>
+                    <label for="noteGrantTtl">交接授权有效期</label>
+                    <select id="noteGrantTtl">
+                      <option value="">不自动过期（手记修改、归档或撤回失效）</option>
+                      <option value="24">24 小时后自动失效</option>
+                      <option value="168">7 天后自动失效</option>
+                      <option value="720">30 天后自动失效</option>
+                    </select>
+                  </div>
+                  <div class="checkbox-stack">
+                    <label class="checkbox-line" for="noteGrantInBrief">
+                      <input id="noteGrantInBrief" type="checkbox">
+                      <span>写入目标 Agent 的启动记忆简报（brief）</span>
+                    </label>
+                    <label class="checkbox-line" for="noteGrantShareAuthor">
+                      <input id="noteGrantShareAuthor" type="checkbox" checked>
+                      <span>向目标 Agent 标明原作者名称</span>
+                    </label>
+                  </div>
+                </div>
+                <div id="noteScanBox" class="scan-box" hidden>
+                  <div class="section-title"><strong id="noteScanHeading">交接出站风险检查结果</strong><button id="applyNoteRedacted" type="button" class="quiet" hidden>填入规则脱敏预览</button></div>
+                  <p id="noteScanDetail" class="meta"></p>
+                  <p id="noteScanDisclaimer" class="fine"></p>
+                </div>
+                <div class="actions">
+                  <button id="scanNoteExcerpt" type="button" class="quiet" data-operation="true">出站隐私预检</button>
+                  <button id="noteGrantSubmit" class="primary" type="submit" disabled>预览并授权交接</button>
+                </div>
+              </form>
+            </section>
+            <div class="section-title subsection"><h2>已授权的跨 Agent 手记交接</h2><span class="hint">按手记版本锁定</span></div>
+            <div id="noteGrantList" class="items"></div>
+          </section>
+        </div>
       </section>
 
-      <section id="privacy" class="view" hidden>
+      <!-- ==================== 5. 设置（7 类实际目的分组） ==================== -->
+      <section id="settings" class="view" hidden>
         <div class="page-head">
-          <p class="eyebrow">隐私与授权中心</p>
-          <h1>看得见、管得住的许可</h1>
-          <p>用大白话看清当前哪些记忆已开放、走哪条通道、最近谁读过；选好常见隐私模式，或按文件夹与标签批量管理，并随时备份或恢复本机档案。</p>
+          <div class="page-head-copy">
+            <p class="eyebrow">设置 · 按实际目的整理</p>
+            <h1>把偏好、隐私、设备与备份各安其位</h1>
+            <p>所有偏好都保存在你的本机档案库里（不依赖浏览器本地缓存）；每项控制只做它说清楚的那件事。</p>
+          </div>
         </div>
 
-        <section class="sheet kill-switch-card" id="killSwitchCard">
-          <div class="section-title">
-            <div>
-              <h2>全局紧急熔断</h2>
-              <p id="killSwitchStatus" class="fine">当前状态：允许已授权 Agent 按范围访问。</p>
-            </div>
-            <button id="toggleKillSwitch" class="danger" type="button" data-operation="true">紧急暂停全部外部访问</button>
-          </div>
-          <p class="fine">觉得不对劲时点一下即可立刻暂停所有 AI 助手的读取、导入与手记请求，原有授权清单会保留方便排查；已发给云端模型的历史副本无法自动召回。</p>
-        </section>
+        <div class="settings-shell">
+          <aside id="settingsRail" class="settings-rail" role="tablist" aria-label="设置分类">
+            <button type="button" role="tab" data-settings-tab="appearance" aria-selected="true">外观与阅读</button>
+            <button type="button" role="tab" data-settings-tab="recording" aria-selected="false">记录与示例</button>
+            <button type="button" role="tab" data-settings-tab="handoff" aria-selected="false">AI 与记忆交接</button>
+            <button type="button" role="tab" data-settings-tab="privacy" aria-selected="false">隐私与授权</button>
+            <button type="button" role="tab" data-settings-tab="device" aria-selected="false">设备与本地运行</button>
+            <button type="button" role="tab" data-settings-tab="storage" aria-selected="false">存储与备份</button>
+            <button type="button" role="tab" data-settings-tab="advanced" aria-selected="false">高级与帮助</button>
+          </aside>
 
-        <section class="boundary sheet" id="privacyOverviewCard">
-          <strong>当前隐私安全状态 · 4 通道隔离总览</strong>
-          <div id="privacyPostureBanner" class="posture-banner"></div>
-          <p id="privacySummary" class="meta"></p>
-          <div id="privacyChannelGrid" class="channel-grid"></div>
-          <p id="privacyRecentAccess" class="fine"></p>
-          <div id="privacySightlineRow" class="sightline-row" hidden>
-            <label for="privacySightlineAgent">助手视角透视镜（直接查某位助手能看到什么）</label>
-            <div class="inline-actions">
-              <select id="privacySightlineAgent"></select>
-              <button id="openPrivacySightline" type="button" class="quiet" data-operation="true">检查该助手视角</button>
-            </div>
-          </div>
-          <p class="fine">保护顺序永远不变：单条显式拒绝 &gt; 敏感保护跳过 &gt; 单条放行 / 手动摘要授权 &gt; 长期自动规则 &gt; 默认全部私密。撤回会立刻阻止后续读取，但无法召回此前已发给云端模型的历史文字。</p>
-        </section>
-
-        <section class="sheet" id="privacyScenarioCard">
-          <div class="section-title">
-            <div>
-              <h2>常见隐私方案（新手推荐先选这里）</h2>
-              <p class="fine">不知道怎么配权限？看看下面三种日常用法，点对应方案即可直接带入配置去创建助手。</p>
-            </div>
-          </div>
-          <div id="privacyScenarioGrid" class="scenario-grid"></div>
-        </section>
-
-        <section class="sheet batch-card" id="batchPrivacyCard">
-          <div class="section-title">
-            <div>
-              <h2>批量隐私与授权管理</h2>
-              <p class="fine">先按关键词、文件夹或标签挑出一批记录，勾选后预览受影响条数，确认无误再执行；如果改错了，点右侧随时一键撤销。</p>
-            </div>
-            <button id="batchUndoBtn" class="quiet" type="button" data-operation="true">撤销上次批量操作</button>
-          </div>
-          <div class="split-3">
-            <div><label for="batchFilterQuery">关键词</label><input id="batchFilterQuery" maxlength="128" placeholder="标题或正文关键词"></div>
-            <div><label for="batchFilterFolder">归属文件夹</label><input id="batchFilterFolder" maxlength="128" placeholder="例如 青杉手账"></div>
-            <div><label for="batchFilterTags">标签 <span class="hint">逗号隔开</span></label><input id="batchFilterTags" maxlength="256" placeholder="例如 设计，偏好"></div>
-          </div>
-          <details class="advanced-box">
-            <summary>更多筛选条件（参与人、记录性质、来源可信度、日期范围）</summary>
-            <div class="split-3">
-              <div><label for="batchFilterParticipants">参与人 <span class="hint">逗号隔开</span></label><input id="batchFilterParticipants" maxlength="256" placeholder="例如 林澄"></div>
-              <div>
-                <label for="batchFilterKind">记录性质</label>
-                <select id="batchFilterKind">
-                  <option value="">全部性质</option>
-                  <option value="fact">本人事实</option>
-                  <option value="reflection">随想感悟</option>
-                  <option value="agent_inferred">助手整理或推断</option>
-                </select>
-              </div>
-              <div>
-                <label for="batchFilterReliability">来源可信度</label>
-                <select id="batchFilterReliability">
-                  <option value="">全部可信度</option>
-                  <option value="original">本人原件</option>
-                  <option value="supplement">补充整理</option>
-                  <option value="derived">归纳/推断</option>
-                  <option value="unverified">待核实归属</option>
-                </select>
-              </div>
-            </div>
-            <div class="split">
-              <div><label for="batchDateFrom">起始日期 <span class="hint">YYYY-MM-DD</span></label><input id="batchDateFrom" maxlength="10" placeholder="2026-01-01"></div>
-              <div><label for="batchDateTo">截止日期 <span class="hint">YYYY-MM-DD</span></label><input id="batchDateTo" maxlength="10" placeholder="2026-12-31"></div>
-            </div>
-          </details>
-          <div class="actions">
-            <button id="batchFilterReset" type="button" class="quiet">重置筛选</button>
-            <button id="batchFilterBtn" type="button" class="quiet" data-operation="true">按条件筛选记录</button>
-          </div>
-
-          <div class="batch-toolbar">
-            <div class="inline-actions">
-              <strong id="batchSelectionCount">已选 0 / 0 条</strong>
-              <button id="batchSelectAll" type="button" class="quiet mini-btn">全选当前结果</button>
-              <button id="batchSelectInvert" type="button" class="quiet mini-btn">反选</button>
-              <button id="batchSelectClear" type="button" class="quiet mini-btn">清空</button>
-            </div>
-            <span class="hint">带「敏感保护 / 显式拒绝」标记的记录会自动跳过</span>
-          </div>
-          <div id="batchRecordList" class="items compact-list"></div>
-
-          <div class="split">
-            <div>
-              <label for="batchAction">要执行什么操作</label>
-              <select id="batchAction">
-                <option value="grant">批量授权给选定助手（仅开放摘要）</option>
-                <option value="revoke">批量撤回已有授权</option>
-                <option value="set_override">批量设为敏感保护或单条拒绝</option>
-                <option value="clear_override">批量解除单条保护/例外标记</option>
-              </select>
-            </div>
-            <div>
-              <label for="batchTargetAgent">目标 AI 助手</label>
-              <select id="batchTargetAgent"></select>
-            </div>
-          </div>
-          <div class="split">
-            <div>
-              <label for="batchBriefSlot">是否进入启动简报（批量授权时可选）</label>
-              <select id="batchBriefSlot">
-                <option value="">仅按需检索（默认）</option>
-                <option value="preferences">长期偏好与习惯</option>
-                <option value="recent">近期重要动态</option>
-                <option value="active">进行中事项</option>
-              </select>
-            </div>
-            <div>
-              <label for="batchOverrideMode">保护或例外类型（批量标记时使用）</label>
-              <select id="batchOverrideMode">
-                <option value="sensitive_exclude">敏感保护（所有规则与批量授权均自动跳过）</option>
-                <option value="explicit_deny">显式拒绝（最高优先级阻断）</option>
-                <option value="explicit_allow">单条显式放行（例外）</option>
-              </select>
-            </div>
-          </div>
-          <div class="split">
-            <div>
-              <span class="field-label">适用通道</span>
-              <div class="inline-checks">
-                <label><input type="checkbox" name="batchChannel" value="local_read" checked> 本机读取</label>
-                <label><input type="checkbox" name="batchChannel" value="mcp_share" checked> 本机 MCP</label>
-                <label><input type="checkbox" name="batchChannel" value="web_sync"> 静态 Web 同步</label>
-                <label><input type="checkbox" name="batchChannel" value="cloud_analysis"> 云端分析</label>
-              </div>
-            </div>
-            <div>
-              <label for="batchReason">操作说明 / 用途备注 <span class="hint">可选</span></label>
-              <input id="batchReason" maxlength="160" placeholder="例如 秋季特辑协作授权">
-            </div>
-          </div>
-          <div class="actions">
-            <button id="batchPreviewBtn" type="button" class="quiet" data-operation="true">预览影响范围</button>
-            <button id="batchApplyBtn" type="button" class="primary" data-operation="true">执行批量变更</button>
-          </div>
-          <div id="batchPreviewBox" class="preview-box" hidden></div>
-          <details class="advanced-box">
-            <summary>最近批量操作记录（支持回看与撤销）</summary>
-            <div id="batchOpsList" class="items compact-list"></div>
-          </details>
-        </section>
-
-        <section class="sheet rules-card" id="privacyRulesCard">
-          <h2>长期隐私规则与权限预设</h2>
-          <p class="fine">设置后，今后你新建或确认采纳的同类记录会自动按规则生效（绝不会自动放行未核对的助手导入，也绝不会突破敏感保护或单条拒绝）。</p>
-          <form id="createPrivacyRuleForm">
-            <div class="split-3">
-              <div><label for="ruleName">规则名称</label><input id="ruleName" maxlength="128" required placeholder="例如 青杉笔记对本地写作助手开放"></div>
-              <div>
-                <label for="ruleEffect">规则效果</label>
-                <select id="ruleEffect">
-                  <option value="allow">允许共享摘要</option>
-                  <option value="deny">一律拒绝共享</option>
-                  <option value="sensitive_exclude">自动标记敏感排除</option>
-                </select>
-              </div>
-              <div><label for="ruleAgent">适用助手 <span class="hint">留空则针对全部助手</span></label><select id="ruleAgent"></select></div>
-            </div>
-            <div class="split-3">
-              <div><label for="ruleFolder">匹配文件夹</label><input id="ruleFolder" maxlength="128" placeholder="例如 青杉手账"></div>
-              <div><label for="ruleTags">匹配标签 <span class="hint">逗号隔开</span></label><input id="ruleTags" maxlength="256" placeholder="例如 写作，偏好"></div>
-              <div>
-                <label for="ruleKind">匹配记录性质</label>
-                <select id="ruleKind">
-                  <option value="">不限性质</option>
-                  <option value="fact">本人事实</option>
-                  <option value="reflection">随想感悟</option>
-                  <option value="agent_inferred">助手整理或推断</option>
-                </select>
-              </div>
-            </div>
-            <div class="split">
-              <div>
-                <span class="field-label">适用通道</span>
-                <div class="inline-checks">
-                  <label><input type="checkbox" name="ruleChannel" value="local_read" checked> 本机读取</label>
-                  <label><input type="checkbox" name="ruleChannel" value="mcp_share" checked> 本机 MCP</label>
-                  <label><input type="checkbox" name="ruleChannel" value="web_sync"> 静态 Web 同步</label>
-                  <label><input type="checkbox" name="ruleChannel" value="cloud_analysis"> 云端分析</label>
+          <div class="settings-content">
+            <!-- 5.1 外观与阅读 -->
+            <div id="settingsAppearance" class="settings-pane" data-settings-panel="appearance">
+              <section class="sheet">
+                <h2>明暗主题与长档案阅读字号</h2>
+                <p class="fine">明亮「暖纸森林」与暗色「松墨夜读」使用同一套对比度标准，偏好持久化在你的本机 SQLite 档案库中。</p>
+                <div class="split mt-8">
+                  <div>
+                    <label for="settingsThemeSelect">界面主题</label>
+                    <select id="settingsThemeSelect">
+                      <option value="system">跟随系统明暗（默认）</option>
+                      <option value="light">明亮 · 暖纸森林</option>
+                      <option value="dark">暗色 · 松墨夜读</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="readerFontSelect">长档案阅读字号（保存到本机档案库）</label>
+                    <select id="readerFontSelect">
+                      <option value="normal">标准阅读字号</option>
+                      <option value="large">大字号舒缓阅读</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div class="checkbox-stack">
-                <label class="checkbox-line" for="ruleAutoFuture"><input id="ruleAutoFuture" type="checkbox" checked><span>对今后新建/确认的匹配记录自动生效</span></label>
-                <label class="checkbox-line" for="ruleRetroactive"><input id="ruleRetroactive" type="checkbox"><span>同时立即追溯应用到当前已有匹配记录</span></label>
-              </div>
+              </section>
+
+              <section class="sheet">
+                <h2>首页宽幅品牌氛围与自定义插画</h2>
+                <p class="fine">选择一套原创森林纸页宽幅场景，或上传你自己的本机 PNG / JPEG / WebP 宽幅插画（最大 2 MiB，仅存于本机档案库，随快照备份，绝不上传外网）。</p>
+                <div id="scenePickerGrid" class="scene-picker-grid" role="radiogroup" aria-label="首页宽幅场景">
+                  <button type="button" class="scene-choice active" data-hero-scene="forest_desk">
+                    <span class="scene-swatch swatch-forest_desk"></span>
+                    <strong>林间书桌</strong>
+                    <span class="hint">暖阳、翻页手账与林叶</span>
+                  </button>
+                  <button type="button" class="scene-choice" data-hero-scene="cedar_mist">
+                    <span class="scene-swatch swatch-cedar_mist"></span>
+                    <strong>青杉晨雾</strong>
+                    <span class="hint">层叠远山与浮叶晨光</span>
+                  </button>
+                  <button type="button" class="scene-choice" data-hero-scene="pine_night">
+                    <span class="scene-swatch swatch-pine_night"></span>
+                    <strong>松墨夜读</strong>
+                    <span class="hint">书窗微月与夜间开卷</span>
+                  </button>
+                  <button type="button" class="scene-choice" data-hero-scene="paper_minimal">
+                    <span class="scene-swatch swatch-paper_minimal"></span>
+                    <strong>素笺极简</strong>
+                    <span class="hint">淡雅横线信纸与叶印</span>
+                  </button>
+                </div>
+
+                <div class="advanced-box mt-14">
+                  <div class="section-title mb-6">
+                    <strong>上传自定义宽幅背景图</strong>
+                    <span id="backdropStatusText" class="tag inactive">当前使用内置场景</span>
+                  </div>
+                  <div class="snapshot-create-row mt-6">
+                    <input id="backdropFileInput" type="file" accept="image/png,image/jpeg,image/webp">
+                    <div class="inline-actions">
+                      <button id="backdropUploadBtn" type="button" class="primary" data-operation="true">保存背景图</button>
+                      <button id="backdropClearBtn" type="button" class="quiet" data-operation="true" hidden>恢复内置场景</button>
+                    </div>
+                  </div>
+                  <p class="fine">为确保文字始终清晰且不遮挡输入，自定义插画仅显示在首页顶部宽幅氛围带并自动加柔和渐变衬底。</p>
+                </div>
+              </section>
             </div>
-            <div class="actions"><button id="createRuleBtn" type="submit" class="primary">保存长期规则</button></div>
-          </form>
-          <div id="privacyRuleList" class="items compact-list"></div>
 
-          <details class="advanced-box">
-            <summary>单条记录例外与敏感保护清单（优先级最高）</summary>
-            <div id="privacyOverrideList" class="items compact-list"></div>
-          </details>
-          <details class="advanced-box">
-            <summary>全部权限预设模板（内置与自定义）</summary>
-            <div id="permissionPresetList" class="items compact-list"></div>
-          </details>
-        </section>
+            <!-- 5.2 记录与示例 -->
+            <div id="settingsRecording" class="settings-pane" data-settings-panel="recording" hidden>
+              <section class="sheet">
+                <h2>新手引导与「青杉手账」演示样本</h2>
+                <p class="fine">所有示例档案完全虚构，随时可以载入体验或一键清空，绝不会改动你自己写下的任何记录。</p>
+                <div class="inline-actions mt-12">
+                  <button id="settingsShowOnboardingBtn" type="button" class="quiet">在首页重新显示新手引导</button>
+                  <button id="settingsLoadDemoBtn" type="button" class="quiet" data-operation="true">载入「青杉手账」示例</button>
+                  <button id="settingsClearDemoBtn" type="button" class="quiet" data-operation="true">清空虚构示例样本</button>
+                </div>
+              </section>
+              <section class="sheet">
+                <h2>原始资料与 AI 整理分离原则</h2>
+                <p class="fine">你写下的记录、拖入的原件附件，永远与 AI 助手整理的摘要、推断和手记分层存储。任何助手导入默认先进入「待核对队列」，经你确认后才会进入常规档案或参与长期规则。</p>
+                <div class="inline-actions mt-12">
+                  <button data-view="archive" class="quiet" type="button">前往档案核对队列</button>
+                  <button id="settingsCopyOrganizePrompt" class="quiet" type="button">复制给 AI 助手整理指令</button>
+                </div>
+              </section>
+            </div>
 
-        <div class="section-title subsection">
-          <h2>逐条摘要授权</h2>
-          <div class="inline-actions">
-            <select id="grantAgentFilter" aria-label="按助手筛选授权">
-              <option value="all">全部助手</option>
-            </select>
-            <button data-view="bridge" class="quiet" type="button">管理记忆桥</button>
+            <!-- 5.3 AI 与记忆交接 -->
+            <div id="settingsHandoff" class="settings-pane" data-settings-panel="handoff" hidden>
+              <section class="sheet">
+                <div class="section-title">
+                  <div>
+                    <h2>AI 记忆桥与跨助手交接</h2>
+                    <p id="settingsHandoffSummary" class="fine">管理已创建的 AI 助手通行证、摘要授权与换 AI 交接。</p>
+                  </div>
+                  <button data-view="bridge" class="primary" type="button">打开记忆馆</button>
+                </div>
+              </section>
+
+              <details id="scopedTokenDrawer" class="sheet grant-create advanced-drawer no-top">
+                <summary>进阶：签发短时窄作用域会话令牌（远程云端网关推荐）</summary>
+                <p class="fine">为远程云端网关或临时会话签发有时效、仅含所需子权限的短期令牌（rl_st_...），降低主令牌暴露面。不可越权超过父 Agent 自身权限。</p>
+                <form id="createScopedToken">
+                  <div class="split">
+                    <div><label for="scopedAgent">所属 Agent</label><select id="scopedAgent" required></select></div>
+                    <div>
+                      <label for="scopedTtl">有效期</label>
+                      <select id="scopedTtl">
+                        <option value="30">30 分钟</option>
+                        <option value="120" selected>2 小时</option>
+                        <option value="1440">24 小时</option>
+                        <option value="10080">7 天（上限）</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="split">
+                    <div><label for="scopedLabel">会话标签 <span class="hint">可选</span></label><input id="scopedLabel" maxlength="128" placeholder="例如 Antigravity-周末回顾"></div>
+                    <div class="scope-checks">
+                      <span class="field-label">允许子作用域</span>
+                      <div class="inline-checks">
+                        <label><input type="checkbox" name="scopeOpt" value="brief" checked> brief</label>
+                        <label><input type="checkbox" name="scopeOpt" value="read" checked> read</label>
+                        <label><input type="checkbox" name="scopeOpt" value="notes_read"> notes_read</label>
+                        <label><input type="checkbox" name="scopeOpt" value="notes_write"> notes_write</label>
+                        <label><input type="checkbox" name="scopeOpt" value="import"> import</label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="actions"><button id="scopedTokenSubmit" class="primary" type="submit" disabled>签发短时令牌</button></div>
+                </form>
+                <div id="scopedTokenList" class="items compact-list"></div>
+              </details>
+            </div>
+
+            <!-- 5.4 隐私与授权（保留 #privacy 容器与全部隐私控件） -->
+            <div id="settingsPrivacy" class="settings-pane" data-settings-panel="privacy" hidden>
+              <section id="privacy">
+                <section class="sheet kill-switch-card" id="killSwitchCard">
+                  <div class="section-title">
+                    <div>
+                      <h2>全局紧急熔断</h2>
+                      <p id="killSwitchStatus" class="fine">当前状态：允许已授权 Agent 按范围访问。</p>
+                    </div>
+                    <button id="toggleKillSwitch" class="danger" type="button" data-operation="true">紧急暂停全部外部访问</button>
+                  </div>
+                  <p class="fine">觉得不对劲时点一下即可立刻暂停所有 AI 助手的读取、导入与手记请求，原有授权清单会保留方便排查；已发给云端模型的历史副本无法自动召回。</p>
+                </section>
+
+                <section class="boundary sheet mt-14" id="privacyOverviewCard">
+                  <strong>当前隐私安全状态 · 4 通道隔离总览</strong>
+                  <div id="privacyPostureBanner" class="posture-banner"></div>
+                  <p id="privacySummary" class="meta"></p>
+                  <div id="privacyChannelGrid" class="channel-grid"></div>
+                  <p id="privacyRecentAccess" class="fine"></p>
+                  <div id="privacySightlineRow" class="sightline-row" hidden>
+                    <label for="privacySightlineAgent">助手视角透视镜（直接查某位助手能看到什么）</label>
+                    <div class="inline-actions">
+                      <select id="privacySightlineAgent"></select>
+                      <button id="openPrivacySightline" type="button" class="quiet" data-operation="true">检查该助手视角</button>
+                    </div>
+                  </div>
+                  <p class="fine">保护顺序永远不变：单条显式拒绝 &gt; 敏感保护跳过 &gt; 单条放行 / 手动摘要授权 &gt; 长期自动规则 &gt; 默认全部私密。撤回会立刻阻止后续读取，但无法召回此前已发给云端模型的历史文字。</p>
+                </section>
+
+                <section class="sheet mt-14" id="privacyScenarioCard">
+                  <div class="section-title">
+                    <div>
+                      <h2>常见隐私方案（新手推荐先选这里）</h2>
+                      <p class="fine">不知道怎么配权限？看看下面三种日常用法，点对应方案即可直接带入配置去创建助手。</p>
+                    </div>
+                  </div>
+                  <div id="privacyScenarioGrid" class="scenario-grid"></div>
+                </section>
+
+                <section class="sheet batch-card mt-14" id="batchPrivacyCard">
+                  <div class="section-title">
+                    <div>
+                      <h2>批量隐私与授权管理</h2>
+                      <p class="fine">先按关键词、文件夹或标签挑出一批记录，勾选后预览受影响条数，确认无误再执行；如果改错了，点右侧随时一键撤销。</p>
+                    </div>
+                    <button id="batchUndoBtn" class="quiet" type="button" data-operation="true">撤销上次批量操作</button>
+                  </div>
+                  <div class="split-3">
+                    <div><label for="batchFilterQuery">关键词</label><input id="batchFilterQuery" maxlength="128" placeholder="标题或正文关键词"></div>
+                    <div><label for="batchFilterFolder">归属文件夹</label><input id="batchFilterFolder" maxlength="128" placeholder="例如 青杉手账"></div>
+                    <div><label for="batchFilterTags">标签 <span class="hint">逗号隔开</span></label><input id="batchFilterTags" maxlength="256" placeholder="例如 设计，偏好"></div>
+                  </div>
+                  <details class="advanced-box">
+                    <summary>更多筛选条件（参与人、记录性质、来源可信度、日期范围）</summary>
+                    <div class="split-3">
+                      <div><label for="batchFilterParticipants">参与人 <span class="hint">逗号隔开</span></label><input id="batchFilterParticipants" maxlength="256" placeholder="例如 林澄"></div>
+                      <div>
+                        <label for="batchFilterKind">记录性质</label>
+                        <select id="batchFilterKind">
+                          <option value="">全部性质</option>
+                          <option value="fact">本人事实</option>
+                          <option value="reflection">随想感悟</option>
+                          <option value="agent_inferred">助手整理或推断</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label for="batchFilterReliability">来源可信度</label>
+                        <select id="batchFilterReliability">
+                          <option value="">全部可信度</option>
+                          <option value="original">本人原件</option>
+                          <option value="supplement">补充整理</option>
+                          <option value="derived">归纳/推断</option>
+                          <option value="unverified">待核实归属</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="split">
+                      <div><label for="batchDateFrom">起始日期 <span class="hint">YYYY-MM-DD</span></label><input id="batchDateFrom" maxlength="10" placeholder="2026-01-01"></div>
+                      <div><label for="batchDateTo">截止日期 <span class="hint">YYYY-MM-DD</span></label><input id="batchDateTo" maxlength="10" placeholder="2026-12-31"></div>
+                    </div>
+                  </details>
+                  <div class="actions">
+                    <button id="batchFilterReset" type="button" class="quiet">重置筛选</button>
+                    <button id="batchFilterBtn" type="button" class="quiet" data-operation="true">按条件筛选记录</button>
+                  </div>
+
+                  <div class="batch-toolbar">
+                    <div class="inline-actions">
+                      <strong id="batchSelectionCount">已选 0 / 0 条</strong>
+                      <button id="batchSelectAll" type="button" class="quiet mini-btn">全选当前结果</button>
+                      <button id="batchSelectInvert" type="button" class="quiet mini-btn">反选</button>
+                      <button id="batchSelectClear" type="button" class="quiet mini-btn">清空</button>
+                    </div>
+                    <span class="hint">带「敏感保护 / 显式拒绝」标记的记录会自动跳过</span>
+                  </div>
+                  <div id="batchRecordList" class="items compact-list"></div>
+
+                  <div class="split">
+                    <div>
+                      <label for="batchAction">要执行什么操作</label>
+                      <select id="batchAction">
+                        <option value="grant">批量授权给选定助手（仅开放摘要）</option>
+                        <option value="revoke">批量撤回已有授权</option>
+                        <option value="set_override">批量设为敏感保护或单条拒绝</option>
+                        <option value="clear_override">批量解除单条保护/例外标记</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="batchTargetAgent">目标 AI 助手</label>
+                      <select id="batchTargetAgent"></select>
+                    </div>
+                  </div>
+                  <div class="split">
+                    <div>
+                      <label for="batchBriefSlot">是否进入启动简报（批量授权时可选）</label>
+                      <select id="batchBriefSlot">
+                        <option value="">仅按需检索（默认）</option>
+                        <option value="preferences">长期偏好与习惯</option>
+                        <option value="recent">近期重要动态</option>
+                        <option value="active">进行中事项</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="batchOverrideMode">保护或例外类型（批量标记时使用）</label>
+                      <select id="batchOverrideMode">
+                        <option value="sensitive_exclude">敏感保护（所有规则与批量授权均自动跳过）</option>
+                        <option value="explicit_deny">显式拒绝（最高优先级阻断）</option>
+                        <option value="explicit_allow">单条显式放行（例外）</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="split">
+                    <div>
+                      <span class="field-label">适用通道</span>
+                      <div class="inline-checks">
+                        <label><input type="checkbox" name="batchChannel" value="local_read" checked> 本机读取</label>
+                        <label><input type="checkbox" name="batchChannel" value="mcp_share" checked> 本机 MCP</label>
+                        <label><input type="checkbox" name="batchChannel" value="web_sync"> 静态 Web 同步</label>
+                        <label><input type="checkbox" name="batchChannel" value="cloud_analysis"> 云端分析</label>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="batchReason">操作说明 / 用途备注 <span class="hint">可选</span></label>
+                      <input id="batchReason" maxlength="160" placeholder="例如 秋季特辑协作授权">
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button id="batchPreviewBtn" type="button" class="quiet" data-operation="true">预览影响范围</button>
+                    <button id="batchApplyBtn" type="button" class="primary" data-operation="true">执行批量变更</button>
+                  </div>
+                  <div id="batchPreviewBox" class="preview-box" hidden></div>
+                  <details class="advanced-box">
+                    <summary>最近批量操作记录（支持回看与撤销）</summary>
+                    <div id="batchOpsList" class="items compact-list"></div>
+                  </details>
+                </section>
+
+                <section class="sheet rules-card mt-14" id="privacyRulesCard">
+                  <h2>长期隐私规则与权限预设</h2>
+                  <p class="fine">设置后，今后你新建或确认采纳的同类记录会自动按规则生效（绝不会自动放行未核对的助手导入，也绝不会突破敏感保护或单条拒绝）。</p>
+                  <form id="createPrivacyRuleForm">
+                    <div class="split-3">
+                      <div><label for="ruleName">规则名称</label><input id="ruleName" maxlength="128" required placeholder="例如 青杉笔记对本地写作助手开放"></div>
+                      <div>
+                        <label for="ruleEffect">规则效果</label>
+                        <select id="ruleEffect">
+                          <option value="allow">允许共享摘要</option>
+                          <option value="deny">一律拒绝共享</option>
+                          <option value="sensitive_exclude">自动标记敏感排除</option>
+                        </select>
+                      </div>
+                      <div><label for="ruleAgent">适用助手 <span class="hint">留空则针对全部助手</span></label><select id="ruleAgent"></select></div>
+                    </div>
+                    <div class="split-3">
+                      <div><label for="ruleFolder">匹配文件夹</label><input id="ruleFolder" maxlength="128" placeholder="例如 青杉手账"></div>
+                      <div><label for="ruleTags">匹配标签 <span class="hint">逗号隔开</span></label><input id="ruleTags" maxlength="256" placeholder="例如 写作，偏好"></div>
+                      <div>
+                        <label for="ruleKind">匹配记录性质</label>
+                        <select id="ruleKind">
+                          <option value="">不限性质</option>
+                          <option value="fact">本人事实</option>
+                          <option value="reflection">随想感悟</option>
+                          <option value="agent_inferred">助手整理或推断</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="split">
+                      <div>
+                        <span class="field-label">适用通道</span>
+                        <div class="inline-checks">
+                          <label><input type="checkbox" name="ruleChannel" value="local_read" checked> 本机读取</label>
+                          <label><input type="checkbox" name="ruleChannel" value="mcp_share" checked> 本机 MCP</label>
+                          <label><input type="checkbox" name="ruleChannel" value="web_sync"> 静态 Web 同步</label>
+                          <label><input type="checkbox" name="ruleChannel" value="cloud_analysis"> 云端分析</label>
+                        </div>
+                      </div>
+                      <div class="checkbox-stack">
+                        <label class="checkbox-line" for="ruleAutoFuture"><input id="ruleAutoFuture" type="checkbox" checked><span>对今后新建/确认的匹配记录自动生效</span></label>
+                        <label class="checkbox-line" for="ruleRetroactive"><input id="ruleRetroactive" type="checkbox"><span>同时立即追溯应用到当前已有匹配记录</span></label>
+                      </div>
+                    </div>
+                    <div class="actions"><button id="createRuleBtn" type="submit" class="primary">保存长期规则</button></div>
+                  </form>
+                  <div id="privacyRuleList" class="items compact-list"></div>
+
+                  <details class="advanced-box">
+                    <summary>单条记录例外与敏感保护清单（优先级最高）</summary>
+                    <div id="privacyOverrideList" class="items compact-list"></div>
+                  </details>
+                  <details class="advanced-box">
+                    <summary>全部权限预设模板（内置与自定义）</summary>
+                    <div id="permissionPresetList" class="items compact-list"></div>
+                  </details>
+                </section>
+
+                <div class="section-title subsection">
+                  <h2>逐条摘要授权</h2>
+                  <div class="inline-actions">
+                    <select id="grantAgentFilter" aria-label="按助手筛选授权">
+                      <option value="all">全部助手</option>
+                    </select>
+                    <button data-view="bridge" data-bridge-target="grants" class="quiet" type="button">前往记忆馆授权</button>
+                  </div>
+                </div>
+                <div id="grantList" class="items"></div>
+              </section>
+            </div>
+
+            <!-- 5.5 设备与本地运行 -->
+            <div id="settingsDevice" class="settings-pane" data-settings-panel="device" hidden>
+              <section class="sheet desktop-settings-card" id="desktopSettingsCard">
+                <div class="section-title">
+                  <div>
+                    <h2>桌面客户端与本机运行</h2>
+                    <p id="desktopSettingsMeta" class="fine">桌面端与轻量网页共用同一份本机档案库。你可以自由决定关闭桌面窗口时最小化到系统托盘，还是直接退出本机服务（安全退出时会一并关闭续页自有隔离应用窗口，不影响你的常规浏览器）。</p>
+                  </div>
+                  <button id="openDataFolderBtn" class="quiet" type="button" data-operation="true">打开本机档案文件夹</button>
+                </div>
+                <div>
+                  <label for="closeBehaviorSelect">关闭桌面窗口时的行为</label>
+                  <select id="closeBehaviorSelect">
+                    <option value="tray">最小化到系统托盘（推荐，保持 AI 记忆桥在线）</option>
+                    <option value="exit">直接安全退出并停止本机服务</option>
+                  </select>
+                </div>
+                <p id="desktopRuntimeInfo" class="meta"></p>
+                <div id="desktopSettingsActions" class="actions" hidden>
+                  <button id="settingsOpenWebBtn" class="quiet" type="button" data-operation="true">在浏览器同步打开网页版</button>
+                  <button id="settingsExitDesktopBtn" class="danger" type="button" data-operation="true">安全停止本机服务并退出</button>
+                </div>
+              </section>
+
+              <section class="sheet">
+                <div class="section-title">
+                  <div>
+                    <h2>本机服务健康体检</h2>
+                    <p class="fine">实时校验 SQLite 档案库完整性、记忆桥连接状态、静态同步开关与快照保护。</p>
+                  </div>
+                  <button id="settingsHealthRefresh" class="quiet" type="button" data-operation="true">重新检测</button>
+                </div>
+                <div id="settingsHealthGrid" class="health-grid"></div>
+              </section>
+            </div>
+
+            <!-- 5.6 存储与备份 -->
+            <div id="settingsStorage" class="settings-pane" data-settings-panel="storage" hidden>
+              <section class="sheet snapshot-card" id="snapshotCard">
+                <div class="section-title">
+                  <div>
+                    <h2>本机备份快照与安全回退</h2>
+                    <p id="snapshotSummary" class="fine">大批量导入、整理或升级版本前，点一下「立即创建快照」即可完整备份；系统升级架构前也会自动帮你先存一份保护快照。</p>
+                  </div>
+                </div>
+                <div class="snapshot-create-row">
+                  <input id="snapshotNoteInput" maxlength="160" placeholder="可选备注，例如 整理前手动备份">
+                  <button id="createSnapshotBtn" class="primary" type="button" data-operation="true">立即创建快照</button>
+                </div>
+                <div id="snapshotList" class="items compact-list"></div>
+              </section>
+
+              <section class="sheet websync-card" id="webSyncCard">
+                <div class="section-title">
+                  <div>
+                    <h2>本机静态 Web 同步通道（默认关闭）</h2>
+                    <p id="webSyncStatus" class="fine">当前状态：关闭（默认）。开启后仅导出明确允许「静态 Web 同步」通道的记录到本机文件夹，绝不上传任何第三方云服务。</p>
+                  </div>
+                  <button id="toggleWebSyncBtn" class="quiet" type="button" data-operation="true">开启静态 Web 同步</button>
+                </div>
+                <div class="snapshot-create-row">
+                  <input id="webSyncDirInput" maxlength="256" placeholder="可选本机导出目录路径（留空则自动使用档案库旁的 web_sync_export 目录）">
+                  <div class="inline-actions">
+                    <button id="previewWebSyncBtn" class="quiet" type="button" data-operation="true">预览导出范围</button>
+                    <button id="runWebSyncBtn" class="quiet" type="button" data-operation="true">立即导出到本机目录</button>
+                    <button id="purgeWebSyncBtn" class="danger" type="button" data-operation="true">清空导出目录</button>
+                  </div>
+                </div>
+                <p id="webSyncDetail" class="meta"></p>
+              </section>
+            </div>
+
+            <!-- 5.7 高级与帮助 -->
+            <div id="settingsAdvanced" class="settings-pane" data-settings-panel="advanced" hidden>
+              <section class="sheet">
+                <div class="section-title">
+                  <h2>最近审计记录</h2>
+                  <div class="inline-actions">
+                    <select id="auditOutcomeFilter" aria-label="按结果筛选审计">
+                      <option value="all">全部结果</option>
+                      <option value="alerts">仅拒绝/暂停/限流</option>
+                    </select>
+                    <button id="purgeAudit" class="quiet" type="button" data-operation="true">清理审计日志</button>
+                  </div>
+                </div>
+                <p class="fine mb-10">记录每次 AI 检索、授权变更、拒绝拦截与备份回退的时间与结果；审计日志不保存私密正文与令牌。</p>
+                <div id="auditList" class="items"></div>
+              </section>
+
+              <section class="sheet">
+                <h2>常见问题与版本诊断</h2>
+                <p id="settingsDiagSummary" class="meta"></p>
+                <div class="quick-help-grid">
+                  <div class="quick-help-item">
+                    <strong>数据只在本机吗？</strong>
+                    <p>是的。所有记录、附件、背景图与设置全部存在你的本机 SQLite 档案库里，默认不联网、不上云。</p>
+                  </div>
+                  <div class="quick-help-item">
+                    <strong>升级或回退会丢数据吗？</strong>
+                    <p>不会。0.6.1 与 0.3.0 / 0.4.0 / 0.5.0 / 0.6.0 档案库完全兼容；回退前自动再留一份当前保护快照，绝不复活已撤销的助手。</p>
+                  </div>
+                  <div class="quick-help-item">
+                    <strong>找不到刚才打开的页面？</strong>
+                    <p>桌面端点击系统托盘绿叶图标即可重开；终端启动时按 <code>o</code> 回车即可无中断打开新会话。</p>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
-        <div id="grantList" class="items"></div>
-
-        <section class="sheet websync-card" id="webSyncCard">
-          <div class="section-title">
-            <div>
-              <h2>本机静态 Web 同步通道（默认关闭）</h2>
-              <p id="webSyncStatus" class="fine">当前状态：关闭（默认）。开启后仅导出明确允许「静态 Web 同步」通道的记录到本机文件夹，绝不上传任何第三方云服务。</p>
-            </div>
-            <button id="toggleWebSyncBtn" class="quiet" type="button" data-operation="true">开启静态 Web 同步</button>
-          </div>
-          <div class="snapshot-create-row">
-            <input id="webSyncDirInput" maxlength="256" placeholder="可选本机导出目录路径（留空则自动使用档案库旁的 web_sync_export 目录）">
-            <div class="inline-actions">
-              <button id="previewWebSyncBtn" class="quiet" type="button" data-operation="true">预览导出范围</button>
-              <button id="runWebSyncBtn" class="quiet" type="button" data-operation="true">立即导出到本机目录</button>
-              <button id="purgeWebSyncBtn" class="danger" type="button" data-operation="true">清空导出目录</button>
-            </div>
-          </div>
-          <p id="webSyncDetail" class="meta"></p>
-        </section>
-
-        <section class="sheet desktop-settings-card" id="desktopSettingsCard">
-          <div class="section-title">
-            <div>
-              <h2>桌面客户端与本机档案设置</h2>
-              <p id="desktopSettingsMeta" class="fine">桌面端与轻量网页共用同一份本机档案库。你可以自由决定关闭桌面窗口时最小化到系统托盘，还是直接退出本机服务。</p>
-            </div>
-            <button id="openDataFolderBtn" class="quiet" type="button" data-operation="true">打开本机档案文件夹</button>
-          </div>
-          <div class="split">
-            <div>
-              <label for="closeBehaviorSelect">关闭桌面窗口时的行为</label>
-              <select id="closeBehaviorSelect">
-                <option value="tray">最小化到系统托盘（推荐，保持 AI 记忆桥在线）</option>
-                <option value="exit">直接安全退出并停止本机服务</option>
-              </select>
-            </div>
-            <div>
-              <label for="readerFontSelect">长档案阅读字号（保存到本机档案库）</label>
-              <select id="readerFontSelect">
-                <option value="normal">标准阅读字号</option>
-                <option value="large">大字号舒缓阅读</option>
-              </select>
-            </div>
-          </div>
-          <p id="desktopRuntimeInfo" class="meta"></p>
-          <div id="desktopSettingsActions" class="actions" hidden>
-            <button id="settingsOpenWebBtn" class="quiet" type="button" data-operation="true">在浏览器同步打开网页版</button>
-            <button id="settingsExitDesktopBtn" class="danger" type="button" data-operation="true">安全停止本机服务并退出</button>
-          </div>
-        </section>
-
-        <section class="sheet snapshot-card" id="snapshotCard">
-          <div class="section-title">
-            <div>
-              <h2>本机备份快照与安全回退</h2>
-              <p id="snapshotSummary" class="fine">大批量导入、整理或升级版本前，点一下「立即创建快照」即可完整备份；系统升级架构前也会自动帮你先存一份保护快照。</p>
-            </div>
-          </div>
-          <div class="snapshot-create-row">
-            <input id="snapshotNoteInput" maxlength="160" placeholder="可选备注，例如 整理前手动备份">
-            <button id="createSnapshotBtn" class="primary" type="button" data-operation="true">立即创建快照</button>
-          </div>
-          <div id="snapshotList" class="items compact-list"></div>
-        </section>
-
-        <div class="section-title subsection">
-          <h2>最近审计记录</h2>
-          <div class="inline-actions">
-            <select id="auditOutcomeFilter" aria-label="按结果筛选审计">
-              <option value="all">全部结果</option>
-              <option value="alerts">仅拒绝/暂停/限流</option>
-            </select>
-            <button id="purgeAudit" class="quiet" type="button" data-operation="true">清理审计日志</button>
-          </div>
-        </div>
-        <div id="auditList" class="items"></div>
       </section>
     </div>
   </main>
+
   <footer id="footerMeta">续页（RecallLeaf）· 本地优先的个人数字档案与跨 AI 长期记忆层</footer>
 
+  <!-- ==================== Dialogs ==================== -->
   <dialog id="editDialog" aria-labelledby="editHeading">
     <form id="editRecord">
       <h2 id="editHeading">编辑记录</h2><p id="editFeedback" role="status" class="notice error" hidden></p>
@@ -946,12 +1281,14 @@
       <div class="actions"><button id="cancelEdit" type="button">取消</button><button class="primary" type="submit">保存修改</button></div>
     </form>
   </dialog>
+
   <dialog id="recordRevisionsDialog" aria-labelledby="recordRevisionsHeading">
     <h2 id="recordRevisionsHeading">记录修订历史</h2>
     <p id="recordRevisionsMeta" class="meta"></p>
     <div id="recordRevisionsBody" class="items compact-list"></div>
     <div class="actions"><button id="closeRecordRevisions" class="primary" type="button">关闭</button></div>
   </dialog>
+
   <dialog id="attributionDialog" aria-labelledby="attributionHeading">
     <form id="attributionForm">
       <h2 id="attributionHeading">确认记录归属与来源可信度</h2>
@@ -972,6 +1309,7 @@
       </div>
     </form>
   </dialog>
+
   <dialog id="briefPreviewDialog" aria-labelledby="briefPreviewHeading">
     <h2 id="briefPreviewHeading">检查助手视角（简报与按需检索）</h2>
     <p id="briefPreviewMeta" class="meta"></p>
@@ -987,6 +1325,7 @@
     </section>
     <div class="actions"><button id="closeBriefPreview" class="primary" type="button">关闭</button></div>
   </dialog>
+
   <dialog id="connectDialog" aria-labelledby="connectHeading">
     <h2 id="connectHeading">连接配置向导</h2>
     <p id="connectMeta" class="meta"></p>
@@ -1020,6 +1359,7 @@
       <button id="closeConnect" class="primary" type="button">关闭</button>
     </div>
   </dialog>
+
   <dialog id="restoreGuideDialog" aria-labelledby="restoreGuideHeading">
     <h2 id="restoreGuideHeading">三步安全恢复本机快照</h2>
     <p id="restoreGuideMeta" class="meta"></p>
@@ -1032,11 +1372,13 @@
       <button id="closeRestoreGuide" class="primary" type="button">关闭</button>
     </div>
   </dialog>
+
   <dialog id="revisionsDialog" aria-labelledby="revisionsHeading">
     <h2 id="revisionsHeading">手记修订历史</h2>
     <div id="revisionsBody" class="items compact-list"></div>
     <div class="actions"><button id="closeRevisions" class="primary" type="button">关闭</button></div>
   </dialog>
+
   <dialog id="threadDialog" class="reader-dialog" aria-labelledby="threadHeading">
     <div class="section-title compact-title">
       <h2 id="threadHeading">连续会话回望</h2>
@@ -1046,10 +1388,12 @@
       </div>
     </div>
     <p id="threadMeta" class="meta"></p>
-    <div id="threadToolbar" class="thread-toolbar">
-      <input id="threadLocalSearch" type="search" maxlength="128" placeholder="在当前长会话页内筛选关键词">
+    <form id="threadToolbar" class="thread-toolbar">
+      <input id="threadLocalSearch" type="search" maxlength="128" placeholder="筛选本页或按回车搜索整条长会话关键词">
+      <button id="threadWholeSearchBtn" type="submit" class="quiet mini-btn">全会话搜索</button>
+      <button id="threadClearSearchBtn" type="button" class="quiet mini-btn" hidden>清除全会话搜索</button>
       <span id="threadMatchStat" class="fine"></span>
-    </div>
+    </form>
     <div id="threadPagerTop" class="thread-pager" hidden></div>
     <div class="thread-reader-layout">
       <aside id="threadToc" class="thread-toc" hidden aria-label="本页目录跳转"></aside>
@@ -1057,6 +1401,7 @@
     </div>
     <div class="actions"><button id="closeThread" class="primary" type="button">关闭</button></div>
   </dialog>
+
   <dialog id="evidenceDialog" aria-labelledby="evidenceHeading">
     <h2 id="evidenceHeading">原件与出处核验</h2>
     <p id="evidenceMeta" class="meta"></p>
@@ -1066,11 +1411,13 @@
       <button id="closeEvidence" class="primary" type="button">关闭</button>
     </div>
   </dialog>
+
   <dialog id="confirmDialog" aria-labelledby="confirmHeading">
     <h2 id="confirmHeading">请确认</h2>
     <p id="confirmText" class="confirm-text"></p>
     <div class="actions"><button id="confirmCancel" type="button">取消</button><button id="confirmSubmit" class="primary" type="button">确认</button></div>
   </dialog>
+
   <noscript><p class="notice">启用 JavaScript 后可在本机管理记录与授权。</p></noscript>
 </body>
 </html>

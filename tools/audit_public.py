@@ -28,7 +28,7 @@ PUBLIC_VISUAL_SVG_PATHS = {
 # must be added deliberately and reviewed in the external SHA manifest.
 PUBLIC_TEXT_PATHS = {
     '.gitignore', '.gitattributes', 'README.md', 'README.en.md', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
-    'RELEASE-NOTES-0.3.0.md', 'RELEASE-NOTES-0.4.0.md', 'RUNTIME-ACQUISITION.md',
+    'RELEASE-NOTES-0.3.0.md', 'RELEASE-NOTES-0.4.0.md', 'RELEASE-NOTES-0.5.0.md', 'RELEASE-NOTES-0.6.0.md', 'RELEASE-NOTES-0.6.1.md', 'RUNTIME-ACQUISITION.md',
     'Windows-START-HERE.txt', 'Windows-使用说明.md',
     'pyproject.toml', 'Run-RecallLeaf.py', 'Restore_RecallLeaf.py',
     'Start-RecallLeaf.cmd', 'Start-RecallLeaf-Desktop.cmd', 'Start-RecallLeaf-Web.cmd',
@@ -58,7 +58,8 @@ PUBLIC_TEXT_PATHS = {
     'tests/test_recallleaf_014_merge_ux.py', 'tests/test_recallleaf_015_fixes.py',
     'tests/test_recallleaf_016.py', 'tests/test_recallleaf_017.py',
     'tests/test_recallleaf_018.py', 'tests/test_recallleaf_020.py', 'tests/test_recallleaf_030_ux.py',
-    'tests/test_recallleaf_040_desktop.py',
+    'tests/test_recallleaf_040_desktop.py', 'tests/test_recallleaf_050_hardening.py',
+    'tests/test_recallleaf_060_experience.py', 'tests/test_recallleaf_061_polish.py',
     'tools/audit_public.py',
     'adapters/README.md', 'adapters/antigravity/README.md',
     'adapters/antigravity/mcp_config.json.example',

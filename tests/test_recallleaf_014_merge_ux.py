@@ -41,8 +41,8 @@ def _request(port: int, method: str, path: str, *, headers=None, body=None):
 
 class TestRecallLeaf014BrandCompat(unittest.TestCase):
     def test_version_and_mcp_server_info_brand_alignment(self):
-        self.assertEqual(public_memory.__version__, "0.4.0")
-        self.assertEqual(recallleaf.__version__, "0.4.0")
+        self.assertEqual(public_memory.__version__, "0.6.1")
+        self.assertEqual(recallleaf.__version__, "0.6.1")
 
         dummy_api = mcp.LocalAPI("http://127.0.0.1:8765", "synthetic-token-015-abcdef")
         session = mcp.Session(dummy_api)
@@ -56,7 +56,7 @@ class TestRecallLeaf014BrandCompat(unittest.TestCase):
         )
         self.assertEqual(
             init["result"]["serverInfo"],
-            {"name": "recallleaf-public-memory", "version": "0.4.0"},
+            {"name": "recallleaf-public-memory", "version": "0.6.1"},
         )
 
         with tempfile.TemporaryDirectory(prefix="recallleaf-015-http-") as tmp:
@@ -76,7 +76,7 @@ class TestRecallLeaf014BrandCompat(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(
                 body["result"]["serverInfo"],
-                {"name": "recallleaf-public-memory", "version": "0.4.0"},
+                {"name": "recallleaf-public-memory", "version": "0.6.1"},
             )
 
     def test_default_database_zero_migration_compat(self):
@@ -161,7 +161,7 @@ class TestRecallLeaf014UXEndpointsAndFTUE(unittest.TestCase):
         code, state = _request(self.port, "GET", "/owner/state", headers=self.owner_hdr)
         self.assertEqual(code, 200)
         rt = state["runtime"]
-        self.assertEqual(rt["version"], "0.4.0")
+        self.assertEqual(rt["version"], "0.6.1")
         self.assertEqual(rt["port"], self.port)
         self.assertTrue(rt["db_label"].endswith("/ftue.sqlite3"))
         self.assertIn(rt["install_mode"], ("source", "installed"))

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import sys
 import threading
 from typing import Callable
 
@@ -185,7 +186,12 @@ class PystrayTrayBackend:
         self._icon = None
 
     def start(self) -> bool:
-        if os.name != "nt" and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        if (
+            os.name != "nt"
+            and sys.platform != "darwin"
+            and not os.environ.get("DISPLAY")
+            and not os.environ.get("WAYLAND_DISPLAY")
+        ):
             return False
         try:
             import io

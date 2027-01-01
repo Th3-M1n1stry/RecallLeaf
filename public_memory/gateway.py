@@ -174,6 +174,9 @@ class CloudAgentGatewayServer(ThreadingHTTPServer):
             except Exception:
                 pass
         super().server_close()
+        store = getattr(self, "store", None)
+        if store is not None and callable(getattr(store, "close", None)):
+            store.close()
 
 
 class CloudGatewayHandler(BaseHTTPRequestHandler):
@@ -485,6 +488,8 @@ class CloudGatewayHandler(BaseHTTPRequestHandler):
                         query=query.get("q", [""])[0],
                         limit=int(query.get("limit", ["20"])[0]),
                         required_trust_zone="cloud_remote",
+                        via_remote=True,
+                        via_mcp=False,
                         auth_context=auth_ctx,
                     )
                     self._respond(200, {"notes": notes})
@@ -496,6 +501,8 @@ class CloudGatewayHandler(BaseHTTPRequestHandler):
                         token,
                         m_note.group(1),
                         required_trust_zone="cloud_remote",
+                        via_remote=True,
+                        via_mcp=False,
                         auth_context=auth_ctx,
                     )
                     if item is None:
@@ -575,6 +582,13 @@ class CloudGatewayHandler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(
         description="Start isolated RecallLeaf (续页) Cloud-Agent Gateway (zero /owner/* routes)."
     )

@@ -32,7 +32,7 @@ for arg in "$@"; do
 done
 
 if [ "$MODE" = "web" ]; then
-  exec "$PY_BIN" -I -S -B "$SCRIPT_DIR/Run-RecallLeaf.py" --web "${ARGS[@]}"
+  exec "$PY_BIN" -I -S -B "$SCRIPT_DIR/Run-RecallLeaf.py" --web ${ARGS[@]+"${ARGS[@]}"}
 else
-  exec "$PY_BIN" -I -S -B "$SCRIPT_DIR/Run-RecallLeaf.py" --desktop "${ARGS[@]}"
+  exec "$PY_BIN" -I -S -B "$SCRIPT_DIR/Run-RecallLeaf.py" --desktop ${ARGS[@]+"${ARGS[@]}"}
 fi

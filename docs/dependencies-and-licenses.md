@@ -1,9 +1,11 @@
+0.6.1 Beta public release / 0.6.1 Beta 公开版：独立 Windows 与 Edge 验收已完成，当前状态见 README；以下保留候选阶段的技术说明及历史测试边界。
+
 # 依赖与开源许可清单（Dependencies & Licenses）
 
 ## 1. 本项目许可
 
 - **许可证**：Apache License, Version 2.0（详见根目录 `LICENSE` 与 `NOTICE`）
-- **版本**：`0.4.0`
+- **版本**：`0.6.1`（内部验收候选）
 
 ## 2. 核心运行时依赖
 

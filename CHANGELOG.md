@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.6.1-candidate] – Strict-CSP zero inline styles, explicit attachment filenames & Windows encoding/teardown polish | 2026-12-31
+
+Targeted polish candidate built on real-machine-accepted 0.6.0 without altering the approved warm-paper forest-green visual direction or relaxing CSP. [Release notes](RELEASE-NOTES-0.6.1.md).
+
+- **Zero CSP inline-style violations (`style-src 'self'` preserved)**: Replaced all 26 static `style="..."` attributes in `public_memory/ui/index.html` and 2 dynamic `.style.*` mutations in `public_memory/ui/app.js` with external stylesheet classes in `public_memory/ui/style.css`; hardened `.hero.has-custom-backdrop` contrast overlay across all scenes and extended `public_memory/ui/browser-check.cjs` to enforce zero console + DOM `securitypolicyviolation` events across custom PNG backdrop upload, rendering, and clear.
+- **Always-visible real attachment filenames**: Updated `libraryRowNode()` and `recordNode()` in `public_memory/ui/app.js` so archive cards with non-empty body/summary still explicitly render `.file-row-file` (`原件：<filename> · <size>`) and home badges display the attachment filename, with updated `browser-check.cjs` assertions for `original.dat` and `sample.md`.
+- **Windows UTF-8 CLI output without `PYTHONUTF8=1`**: Added safe `stdout`/`stderr` UTF-8 reconfiguration in CLI entrypoints (`snapshot.py`, `server.py`, `desktop.py`, `gateway.py`, `restore_gui.py`, `Restore_RecallLeaf.py`, `Run-RecallLeaf.py`) without altering `mcp.py` binary JSON-RPC framing or in-process `io.StringIO` capture, and added explicit UTF-8 decoding in subprocess tests.
+- **Race-free HTTP server & test teardown lifecycle (eliminates Windows `WinError 10038`)**: Added `_serving_active`, `_serving_started`, and `_serving_done` tracking to `MemoryHTTPServer.serve_forever()`, introduced `DesktopAppSession.start_http_thread()`, synchronized shutdown-before-close in `DesktopAppSession.stop()` (while preserving non-deadlocking pre-serve `stop()` and normal runtime behavior), and updated the 6 desktop tests in `tests/test_recallleaf_040_desktop.py` and `tests/test_recallleaf_050_hardening.py`.
+
+## [0.6.0-candidate] – Modern warm-paper experience, 5-space task IA, and Surface-Max P1 desktop lifecycle fix | 2026-12-31
+
+Independent runnable candidate built on 0.5.0 Candidate and independent Surface-Max Windows real-machine acceptance findings. [Release notes](RELEASE-NOTES-0.6.0.md).
+
+### Desktop Window Lifecycle P1 Fix & Platform / SDK Compatibility
+- **Isolated desktop window cleanup on quit & restore handoff**: `DesktopAppSession.close_app_window()` now closes RecallLeaf's own isolated Edge/Chrome `--app` window/process on `request_quit()`, `stop()`, and strictly before `_launch_restore_after_shutdown()`—sending graceful Win32 `WM_CLOSE`, terminating tracked PIDs (`/PID <own_pid> /T /F`), and matching only exact isolated `desktop-profile` main windows (`_parse_isolated_profile_pids_json()`, never `/IM`, never touching user's regular browser). Also fixed a `BaseServer.shutdown()` deadlock when `stop()`/`request_quit()` is invoked before `serve_forever()` enters.
+- **Windows & official MCP Python SDK 2.4.1 test compatibility**: Made the Bash launcher syntax test gracefully skip when `bash` is absent on Windows (`tests/test_recallleaf_050_hardening.py`) and updated `tests/test_mcp.py` to accept both MCP SDK v1 (`camelCase`) and v2.4.1+ (`snake_case`) response attributes.
+- **Version alignment across launchers & docs**: Synchronized stale `0.3.0`/`0.4.0`/`0.5.0` headers across `Run-RecallLeaf.py`, `Start-RecallLeaf-Desktop.cmd`, `Start-RecallLeaf-Web.cmd`, `windows_help/welcome.txt`, root READMEs/Windows guides, and `docs/*.md`.
+
+### Modern Warm-Paper Forest-Green UI & 1366×768 First-Fold Ergonomics
+- **Five task-oriented destinations**: Reorganized the interface around ordinary-user tasks: `此刻` (Home), `回忆` (Memories), `档案` (File Library), `记忆馆` (Memory Hall: Agents / Grants & Handoff / Agent Notes), and `设置` (Settings: Appearance / Recording / AI & Handoff / Privacy & Grants / Device & Runtime / Storage & Backup / Advanced & Help).
+- **1366×768 first-fold composer & live real-action rail**: Compact panoramic hero (`#heroBanner`, 4 procedural scenes + owner-uploaded PNG/JPEG/WebP backdrop via `/owner/ui/backdrop` with magic-byte XSS rejection and CSP isolation), immediate above-the-fold quick composer, live `#homeActionBar` surfacing real connection/pending-review/backup/kill-switch states from `GET /owner/system/health` (embedded in `/owner/state`), and default-collapsed `#importDrawer` on the File Library view.
+- **Non-mixed 5-category File Library & inline warm-paper reader**: Added `GET /owner/library/summary` separating personal notes (`条`), original files (`份文件`), conversation threads (`段会话`), agent imports (`条`), and agent notes (`篇`); added master-detail `#librarySplit` + sticky warm-paper `#libraryReader` with safe UTF-8/GB18030 inline attachment preview (`GET /owner/attachment/<id>/preview`, 128 KiB cap, honest `binary_download_only` for binaries) and 4 inspection layers.
+- **Zero-migration compatibility**: Preserved `SCHEMA_VERSION = 8` and `journal_mode = DELETE`; compatible with 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 databases without migration.
+
+## [0.5.0-candidate] – Long-archive scaling, privacy & handoff hardening, and cross-platform fixes | 2026-12-31
+
+Candidate build prepared from published `v0.4.0-beta` (`a4cccfc`) for independent verification. [Release notes](RELEASE-NOTES-0.5.0.md).
+
+### Security & Privacy Hardening
+- **Single-use loopback launch tickets**: Desktop and web browser launches now pass a short-lived (30 s), single-use `#ticket=` redeemed via `POST /owner/session/redeem` (audit-logged as `owner.session.redeem`) instead of exposing the session-long `owner_token` in OS process command-line arguments (`--app=...`). Direct `#<owner_token>` activation remains supported for compatibility.
+- **Channel enforcement on Agent notes**: `agent_list_notes` and `agent_read_note` now enforce `allowed_channels` (`local_read`, `mcp_share`, `cloud_analysis`) across local API, MCP HTTP, and Cloud Gateway with persistent `channel_denied` audit entries.
+- **Full 5-tier protection in Switch-AI handoff**: `handoff_agent_grants` now enforces both single-record overrides and active `privacy_rules` across the target agent's allowed channels (preventing rule bypass when copying excerpts from a local assistant to a cloud assistant).
+
+### Long-Archive Scaling & Reading Experience
+- **SQLite secondary indexes (zero-migration `SCHEMA_VERSION = 8`)**: Added 10 idempotent secondary indexes (`records`, `grants`, `record_privacy_overrides`, `note_grants`, `agent_notes`, `audit`) applied post-migration while preserving `journal_mode = DELETE` for Windows offline restore safety.
+- **Eliminated N+1 queries and redundant scans**: Replaced per-record protection SQL queries in `search()`, `read()`, `_build_brief()`, and `preview_agent_search()` with joined metadata + O(1) override lookup; eliminated 3x redundant full-table record loads in `GET /owner/state`; switched desktop tray status snapshots to lightweight SQL `quick_counts()`.
+- **Whole-thread search, automatic bookmark page jump & archive pagination**: `GET /owner/thread` now supports whole-thread `q=` search and `jump_to_bookmark=1` automatic bookmark page calculation, fixing cross-source pagination counts. The archive list now renders in 40-item windows with 120 ms debounced search.
+
+### Cross-Agent Continuous Memory & Cross-Platform Compatibility
+- **Switch-AI note handoff & active-source guard**: `POST /owner/agents/handoff-grants` and the UI card now optionally include active cross-Agent handoff notes and `handoff`-type notes authored by the source agent (version-locked inside `preview_id`, respecting target `notes_read` scope), and filter the source dropdown to active agents only.
+- **Live MCP bridge probe (`--probe`)**: Added `python -m public_memory.mcp --probe` for live loopback/token/kill-switch diagnostics without printing secrets, plus updated Connect Wizard guidance.
+- **Cross-platform polish**: Fixed macOS Bash 3.2 `set -u` empty-array error in `start-recallleaf.sh`, unblocked macOS `pystray` tray backend, restricted POSIX `desktop-profile` permissions (`0700`) with 4 s double-spawn deduplication, and added `store.close()` in `CloudAgentGatewayServer.server_close()`.
+
 ## [0.4.0-beta] – Windows desktop and local web | 2026-12-31
 
 Test release, not a stable build. [Release notes, downloads and test coverage](RELEASE-NOTES-0.4.0.md).

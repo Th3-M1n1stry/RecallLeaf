@@ -11,7 +11,7 @@ from pathlib import Path
 import struct
 import zlib
 
-# RecallLeaf 0.4.0 Brand Palette (RGBA)
+# RecallLeaf 0.6.1 Brand Palette (RGBA)
 _PAPER = (0xFA, 0xF8, 0xF3, 0xFF)
 _SAGE = (0xEB, 0xF2, 0xEC, 0xFF)
 _FOREST = (0x1F, 0x4E, 0x3D, 0xFF)
