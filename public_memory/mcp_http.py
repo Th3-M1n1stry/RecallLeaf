@@ -335,6 +335,8 @@ def handle_mcp_http_request(
                 query=args.get("query", ""),
                 limit=args.get("limit", 20),
                 required_trust_zone=required_trust_zone,
+                via_remote=via_remote,
+                via_mcp=True,
                 auth_context=auth_context,
             )
         except PermissionError:
@@ -354,6 +356,8 @@ def handle_mcp_http_request(
                 token,
                 item_id,
                 required_trust_zone=required_trust_zone,
+                via_remote=via_remote,
+                via_mcp=True,
                 auth_context=auth_context,
             )
         except PermissionError:

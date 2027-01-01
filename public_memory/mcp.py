@@ -21,7 +21,7 @@ from urllib.parse import quote, urlencode, urlsplit
 try:
     from . import __version__ as SERVER_VERSION
 except ImportError:
-    SERVER_VERSION = "0.4.0"
+    SERVER_VERSION = "0.6.1"
 
 VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_IMPORT_BYTES = 8 * 1024 * 1024
@@ -729,13 +729,79 @@ def serve(source, sink, api):
             sink.flush()
 
 
+def probe_local_api(api: LocalAPI, *, timeout: int = 5) -> tuple[int, str]:
+    """Perform a live read-only loopback probe without echoing any credential."""
+    target = f"http://{api.host}:{api.port}"
+    probe_paths = (
+        ("/v1/memory/brief?max_items=1&max_chars=200&include_notes=0", "brief"),
+        ("/v1/memory/search?q=a&limit=1", "search"),
+    )
+    last_status = None
+    for path, mode in probe_paths:
+        connection = http.client.HTTPConnection(api.host, api.port, timeout=timeout)
+        try:
+            connection.request(
+                "GET",
+                path,
+                headers={
+                    "Authorization": "Bearer " + api._token,
+                    "Accept": "application/json",
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            raw = response.read(MAX_RESPONSE + 1)
+            status = response.status
+        except (OSError, http.client.HTTPException):
+            return (
+                3,
+                f"RecallLeaf MCP probe failed: cannot reach loopback service at {target}. "
+                "Start RecallLeaf desktop/local service first.",
+            )
+        finally:
+            connection.close()
+
+        last_status = status
+        if status == 200:
+            detail = "authenticated"
+            try:
+                data = json.loads(raw)
+                if mode == "brief" and isinstance(data, dict) and isinstance(data.get("counts"), dict):
+                    counts = data["counts"]
+                    detail = (
+                        f"brief ok (preferences={counts.get('preferences', 0)}, "
+                        f"recent={counts.get('recent', 0)}, active={counts.get('active', 0)}, "
+                        f"on_demand={counts.get('on_demand_grants_available', 0)})"
+                    )
+                elif mode == "search" and isinstance(data, dict):
+                    detail = f"search ok (results={len(data.get('results') or [])})"
+            except ValueError:
+                pass
+            return (0, f"RecallLeaf MCP probe OK: {target} reachable, {detail} (token verified, redacted).")
+        if status == 429:
+            return (5, f"RecallLeaf MCP probe rate-limited (HTTP 429) at {target}. Retry shortly.")
+        if status in (401, 403):
+            # If brief scope is absent, retry once against search before reporting denial.
+            if mode == "brief":
+                continue
+            return (
+                4,
+                f"RecallLeaf MCP probe denied (HTTP {status}) at {target}: "
+                "check that the agent token is active, scopes/channels allow local_read, and kill switch is off.",
+            )
+    return (
+        4,
+        f"RecallLeaf MCP probe unexpected response (HTTP {last_status}) at {target}.",
+    )
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if args in (["-h"], ["--help"]):
         sys.stdout.write(
             "RecallLeaf local stdio MCP bridge (stdlib-only, cwd-independent).\n"
             "Set RECALLLEAF_API_URL (loopback) and RECALLLEAF_AGENT_TOKEN, then run without flags for JSON-RPC stdio,\n"
-            "or pass --check to verify local configuration without printing tokens.\n"
+            "pass --check to verify local configuration, or --probe to test live connectivity/auth without printing tokens.\n"
         )
         return 0
     if args == ["--check"]:
@@ -746,8 +812,18 @@ def main(argv=None):
             return 2
         sys.stdout.write(f"RecallLeaf MCP ready: loopback target http://{api.host}:{api.port} (token configured).\n")
         return 0
+    if args == ["--probe"]:
+        try:
+            api = LocalAPI.from_env()
+        except AdapterError:
+            sys.stderr.write("RecallLeaf MCP: invalid or missing local configuration.\n")
+            return 2
+        code, message = probe_local_api(api)
+        stream = sys.stdout if code == 0 else sys.stderr
+        stream.write(message + "\n")
+        return code
     if args:
-        sys.stderr.write("RecallLeaf MCP: unsupported arguments. Use --help or --check.\n")
+        sys.stderr.write("RecallLeaf MCP: unsupported arguments. Use --help, --check, or --probe.\n")
         return 2
     try:
         api = LocalAPI.from_env()

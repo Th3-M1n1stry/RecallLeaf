@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title 续页 RecallLeaf 0.4.0 · 桌面客户端
+title 续页 RecallLeaf 0.6.1 · 桌面客户端
 cd /d "%~dp0"
 if errorlevel 1 goto bad_folder
 

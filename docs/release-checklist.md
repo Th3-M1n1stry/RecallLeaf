@@ -1,6 +1,10 @@
+0.6.1 Beta public release / 0.6.1 Beta 公开版：独立 Windows 与 Edge 验收已完成，当前状态见 README；以下保留候选阶段的技术说明及历史测试边界。
+
 # 续页 RecallLeaf 开源发布前检查清单（Pre-Release Checklist）
 
-> **0.4.0 BETA 当前状态：**最终整包未完成完整独立验收，本版 Codex、WorkBuddy 等外部宿主与剩余安全专项尚未验收。Windows 单项已实测内容和限制见[0.4.0 说明](../RELEASE-NOTES-0.4.0.md)。下文的旧版证据不代表本版通过。
+> **0.6.1 内部验收候选当前状态：**无头自动回归（159 通过 / 1 跳过 / 0 失败）与洁净审计（119 文件 / 0 告警）已通过；Windows 真实 Edge 零 CSP 与自定义背景复验、无 `PYTHONUTF8=1` 原样单测复验、可选原生 WebView、真实外部宿主、图形恢复向导 GUI、macOS/Linux GUI 与独立安全专项待实机完成。详见 [0.6.1 修订说明](../RELEASE-NOTES-0.6.1.md)。
+
+> **0.4.0 BETA 历史状态：**最终整包未完成完整独立验收，本版 Codex、WorkBuddy 等外部宿主与剩余安全专项尚未验收。Windows 单项已实测内容和限制见[0.4.0 说明](../RELEASE-NOTES-0.4.0.md)。下文的旧版证据不代表本版通过。
 
 
 > 这是后续稳定版的检查表，不是公测版已经全部通过的记录。0.3.0 公测的实际范围、未完成的 Codex 验证和安全检查见[本次公测说明](../RELEASE-NOTES-0.3.0.md)。

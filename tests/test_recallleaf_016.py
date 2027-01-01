@@ -829,6 +829,8 @@ class TestRecallLeaf016SnapshotsAndRollback(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc_list.returncode, 0, proc_list.stderr)
@@ -842,6 +844,8 @@ class TestRecallLeaf016SnapshotsAndRollback(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc_no_yes.returncode, 2)
@@ -863,6 +867,8 @@ class TestRecallLeaf016SnapshotsAndRollback(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc_bad_restore.returncode, 1)
@@ -884,6 +890,8 @@ class TestRecallLeaf016SnapshotsAndRollback(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc_restore.returncode, 0, proc_restore.stderr)
@@ -906,8 +914,8 @@ class TestRecallLeaf016UIAndVersionInvariants(unittest.TestCase):
     """Preserve all browser-check.cjs hooks, zero browser storage, and 0.1.6 UI additions."""
 
     def test_version_alignment_and_ui_hooks(self):
-        self.assertEqual(public_memory.__version__, "0.4.0")
-        self.assertEqual(recallleaf.__version__, "0.4.0")
+        self.assertEqual(public_memory.__version__, "0.6.1")
+        self.assertEqual(recallleaf.__version__, "0.6.1")
 
         html = (REPO_ROOT / "public_memory" / "ui" / "index.html").read_text("utf-8")
         js = (REPO_ROOT / "public_memory" / "ui" / "app.js").read_text("utf-8")

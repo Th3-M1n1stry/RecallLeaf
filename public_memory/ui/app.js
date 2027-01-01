@@ -1,26 +1,33 @@
-/* RecallLeaf 0.4.0 Desktop & Web UI logic: zero third-party scripts, cross-origin URLs,
+/* RecallLeaf 0.6.1 Desktop & Web UI logic: zero third-party scripts, cross-origin URLs,
  * browser token/theme storage, or user-controlled HTML injection.
  */
 'use strict';
 (() => {
  const $ = id => document.getElementById(id);
  const DEFAULT_FOOTER = '续页（RecallLeaf）· 本地优先的个人数字档案与跨 AI 长期记忆层';
+ const HERO_SCENES = ['forest_desk','cedar_mist','pine_night','paper_minimal'];
  const emptyState = () => ({
    records:[],agents:[],grants:[],notes:[],note_grants:[],scoped_tokens:[],audit:[],snapshots:[],
    source_conflicts:[],privacy_rules:[],privacy_overrides:[],permission_presets:[],
-   privacy_overview:null,threads:[],batch_privacy_ops:[],
+   privacy_overview:null,library_summary:null,system_health:null,threads:[],batch_privacy_ops:[],
    web_sync:{enabled:false,export_dir:null,last_export_at:null,last_export_count:0},
-   ui_preferences:{theme:'system',onboarding_dismissed:false,close_behavior:'tray',reader_font_size:'normal',reading_bookmarks:[]},
+   ui_preferences:{theme:'system',onboarding_dismissed:false,close_behavior:'tray',reader_font_size:'normal',reading_bookmarks:[],hero_scene:'forest_desk',custom_backdrop:null},
    kill_switch:{paused:false,updated_at:null},runtime:null,desktop:null
  });
  let token = null, secretToken = null, state = emptyState(), verified = false, busy = false;
- let view = 'home', editing = null, chosen = null, chosenNote = null, sessionEpoch = 0, confirmResolve = null;
+ let view = 'home', bridgeTab = 'agents', memoriesTab = 'timeline', settingsTab = 'appearance';
+ let editing = null, chosen = null, chosenNote = null, sessionEpoch = 0, confirmResolve = null;
  let timelineMode = false, threadsViewMode = false, lastRedactedPreview = null, lastNoteRedactedPreview = null;
  let onboardingDismissed = false, previewAgent = null, connectAgent = null, activeBatchFilter = null;
- let currentTheme = 'system', attributionTarget = null, evidenceRecord = null;
+ let currentTheme = 'system', currentHeroScene = 'forest_desk', backdropObjectUrl = null, backdropLoadedSha = null;
+ let attributionTarget = null, evidenceRecord = null;
  let lastCreatedAgentId = null, continueReadingTarget = null, restoreGuideCommand = '', currentRestoreSnapId = null;
- let threadPagerState = {threadKey:null,sourceFilter:null,offset:0,limit:20};
+ let threadPagerState = {threadKey:null,sourceFilter:null,offset:0,limit:20,query:''};
  let threadReaderContext = null, readerFontSize = 'normal';
+ let recordPageLimit = 40, searchDebounceTimer = null;
+ let selectedRecordId = null, readerLayer = 'original', libraryCategoryFilter = null;
+ let attachmentPreviewCache = new Map(), recordRevisionsCache = new Map();
+ let homeActionState = {snapshot:'idle',webSync:'idle',health:'idle',lastError:''};
  let batchFilteredRecords = [], batchSelectedIds = new Set();
  let handoffPreview = null;
  let stagedDropFiles = [], snapshotVerifyStatus = new Map(), osDropCheckingEpoch = null, osDropNames = [];
@@ -105,6 +112,7 @@
    'attachment.save':'保存本机原件','attachment.get':'下载原件',
    'snapshot.pre_upgrade':'升级前自动快照','snapshot.create':'创建本机快照','snapshot.verify':'校验本机快照',
    'snapshot.restore_cmd':'生成离线回退命令','snapshot.restore':'离线恢复本机快照',
+   'owner.session.redeem':'兑换单次启动会话票据',
    'kill_switch.enable':'开启全局熔断','kill_switch.disable':'关闭全局熔断','audit.purge':'清理审计日志'
  };
  const outcomeNames = {
@@ -140,6 +148,7 @@
    else document.documentElement.dataset.theme=valid;
    const meta={system:{label:'跟随系统',icon:'monitor'},light:{label:'暖纸日间',icon:'sun'},dark:{label:'松墨夜间',icon:'moon'}}[valid];
    $('themeLabel').textContent=meta.label;
+   if($('settingsThemeSelect'))$('settingsThemeSelect').value=valid;
    const iconHost=$('themeIcon');
    if(window.RecallLeafBrand?.createIcon)iconHost.replaceChildren(window.RecallLeafBrand.createIcon(meta.icon,15));
    else iconHost.textContent='';
@@ -151,6 +160,80 @@
    if(verified&&token&&!busy){
      try{await api('/owner/ui/preferences',{theme:next})}catch{}
    }
+ }
+ function revokeBackdropObjectUrl(){
+   if(backdropObjectUrl){try{URL.revokeObjectURL(backdropObjectUrl)}catch{}backdropObjectUrl=null}
+   backdropLoadedSha=null;
+   if($('heroCustomImg')){$('heroCustomImg').hidden=true;$('heroCustomImg').removeAttribute('src')}
+ }
+ async function applyHeroAppearance(sceneKey,customMeta){
+   const valid=HERO_SCENES.includes(sceneKey)?sceneKey:'forest_desk';
+   currentHeroScene=valid;
+   const hero=$('heroBanner');
+   if(hero){
+     for(const s of HERO_SCENES)hero.classList.remove('scene-'+s);
+     hero.classList.add('scene-'+valid);
+   }
+   window.RecallLeafBrand?.mountHeroScene?.(valid);
+   document.querySelectorAll('[data-hero-scene]').forEach(btn=>{
+     btn.classList.toggle('active',btn.dataset.heroScene===valid&&!customMeta?.present);
+   });
+   const hasCustom=!!(customMeta&&customMeta.present&&verified&&token);
+   if($('backdropStatusText')){
+     $('backdropStatusText').textContent=hasCustom?('自定义插画：'+neutralName(customMeta.filename||'backdrop')+'（'+Math.max(1,Math.round(Number(customMeta.size||0)/1024))+' KB）'):'当前使用内置场景';
+     $('backdropStatusText').className='tag'+(hasCustom?' ok':' inactive');
+   }
+   if($('backdropClearBtn'))$('backdropClearBtn').hidden=!hasCustom;
+   if(!hasCustom){
+     revokeBackdropObjectUrl();
+     if(hero)hero.classList.remove('has-custom-backdrop');
+     if($('heroArtworkMount'))$('heroArtworkMount').hidden=false;
+     return;
+   }
+   if(backdropLoadedSha&&backdropLoadedSha===customMeta.sha256&&backdropObjectUrl){
+     if(hero)hero.classList.add('has-custom-backdrop');
+     if($('heroArtworkMount'))$('heroArtworkMount').hidden=true;
+     if($('heroCustomImg')){$('heroCustomImg').src=backdropObjectUrl;$('heroCustomImg').hidden=false}
+     return;
+   }
+   const epoch=sessionEpoch;
+   try{
+     const resp=await fetch('/owner/ui/backdrop',{headers:{'X-Owner-Token':token},cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+     if(epoch!==sessionEpoch||!resp.ok)return;
+     const blob=await resp.blob();
+     if(epoch!==sessionEpoch)return;
+     revokeBackdropObjectUrl();
+     backdropObjectUrl=URL.createObjectURL(blob);
+     backdropLoadedSha=customMeta.sha256||'loaded';
+     if(hero)hero.classList.add('has-custom-backdrop');
+     if($('heroArtworkMount'))$('heroArtworkMount').hidden=true;
+     if($('heroCustomImg')){$('heroCustomImg').src=backdropObjectUrl;$('heroCustomImg').hidden=false}
+   }catch{}
+ }
+ async function setHeroScene(nextScene){
+   const valid=HERO_SCENES.includes(nextScene)?nextScene:'forest_desk';
+   currentHeroScene=valid;
+   if(verified&&token&&!busy){
+     await mutate('/owner/ui/preferences',{hero_scene:valid},'已切换首页氛围场景并保存到本机档案库。');
+   }else{
+     applyHeroAppearance(valid,null);
+   }
+ }
+ async function cycleHeroScene(){
+   const next=HERO_SCENES[(HERO_SCENES.indexOf(currentHeroScene)+1)%HERO_SCENES.length];
+   await setHeroScene(next);
+ }
+ async function uploadCustomBackdrop(){
+   const input=$('backdropFileInput');
+   const file=input?.files?.[0];
+   if(!file){showNotice('请先选择一张本机 PNG / JPEG / WebP 图片。',true);return}
+   if(file.size>2*1024*1024){showNotice('自定义背景图需不超过 2 MiB，请压缩后再试。',true);return}
+   const buf=await file.arrayBuffer();
+   const b64=asBase64(buf);
+   await mutate('/owner/ui/backdrop',{filename:file.name,media_type:file.type||'image/png',data_b64:b64},'自定义宽幅背景已保存到本机档案库。',()=>{if(input)input.value=''});
+ }
+ async function clearCustomBackdrop(){
+   await mutate('/owner/ui/backdrop/clear',{},'已恢复内置森林纸页氛围场景。',()=>revokeBackdropObjectUrl());
  }
  async function copyText(content,okMessage){
    try{await navigator.clipboard.writeText(content);showNotice(okMessage)}
@@ -255,7 +338,11 @@
    const wasDesktop=!!state.desktop?.active||urlDesktopHint;
    sessionEpoch++;token=null;verified=false;busy=false;state=emptyState();chosen=null;chosenNote=null;
    onboardingDismissed=false;activeBatchFilter=null;threadsViewMode=false;continueReadingTarget=null;batchFilteredRecords=[];batchSelectedIds.clear();
+   recordPageLimit=40;if(searchDebounceTimer){clearTimeout(searchDebounceTimer);searchDebounceTimer=null}
    stagedDropFiles=[];snapshotVerifyStatus.clear();osDropCheckingEpoch=null;osDropNames=[];
+   selectedRecordId=null;libraryCategoryFilter=null;readerLayer='original';
+   attachmentPreviewCache.clear();recordRevisionsCache.clear();revokeBackdropObjectUrl();
+   homeActionState={snapshot:'idle',webSync:'idle',health:'idle',lastError:''};
    hideSecret();clearScan();clearNoteScan();clearGrantRef();dismissDialogs();
    for(const id of ['createRecord','createAgent','createGrant','importForm','createNoteGrant','createScopedToken','createPrivacyRuleForm'])$(id).reset();
    if($('snapshotNoteInput'))$('snapshotNoteInput').value='';
@@ -275,11 +362,47 @@
    $('sessionState').textContent='管理会话已锁定';$('sessionState').classList.remove('online');
    $('refresh').disabled=true;$('lock').disabled=true;showNotice('');
  }
+ async function redeemLaunchTicket(ticketValue){
+   const epoch=++sessionEpoch;
+   $('locked').hidden=true;$('workspace').hidden=false;
+   $('lock').disabled=false;$('sessionState').textContent='正在兑换单次启动会话票据';
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   try{
+     const response=await fetch('/owner/session/redeem',{
+       method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({ticket:ticketValue}),
+       cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+       signal:controller.signal
+     });
+     if(epoch!==sessionEpoch)return;
+     let result=null;
+     try{result=await response.json()}catch{}
+     if(!response.ok||!result||typeof result.owner_token!=='string'||!result.owner_token||result.owner_token.length>1024||/\s/.test(result.owner_token)){
+       lock();
+       showNotice('单次启动票据已过期或已使用。请在托盘菜单点「打开主窗口」，或在终端输入 o 回车重新打开。',true);
+       return;
+     }
+     token=result.owner_token;
+     $('sessionState').textContent='正在核对本机权限';
+     reload();
+   }catch{
+     if(epoch===sessionEpoch){
+       lock();
+       showNotice('未能兑换本机启动票据，请确认续页本机服务正在运行后重新打开窗口。',true);
+     }
+   }finally{clearTimeout(timer)}
+ }
  function activate(){
    const hash=location.hash.slice(1);
    if(location.hash)history.replaceState(null,'',location.pathname+location.search);
    let value='';
    try{value=decodeURIComponent(hash)}catch{}
+   if(value.startsWith('ticket=')){
+     const ticketValue=value.slice(7);
+     if(!ticketValue||ticketValue.length>512||/\s/.test(ticketValue)){lock();return}
+     redeemLaunchTicket(ticketValue);
+     return;
+   }
    if(value.startsWith('token='))value=value.slice(6);
    if(value.startsWith('owner='))value=value.slice(6);
    if(!value||value.length>1024||/\s/.test(value)){lock();return}
@@ -496,16 +619,63 @@
    }catch(error){if(epoch===sessionEpoch)showNotice(error.message,true)}
    finally{clearTimeout(timer);if(epoch===sessionEpoch)setBusy(false)}
  }
- function selectView(next){
-   if(!token||!['home','archive','notes','bridge','privacy'].includes(next))return;
-   if(busy&&next!==view){showNotice('本机操作正在进行，请完成后再切换。');return}
-   if(view==='bridge'&&next!=='bridge')hideSecret();
-   view=next;
+ function selectBridgeTab(tab){
+   const valid=['agents','grants','notes'].includes(tab)?tab:'agents';
+   bridgeTab=valid;
+   if($('bridgeAgentsPane'))$('bridgeAgentsPane').hidden=valid!=='agents';
+   if($('bridgeGrantsPane'))$('bridgeGrantsPane').hidden=valid!=='grants';
+   if($('bridgeNotesPane'))$('bridgeNotesPane').hidden=valid!=='notes';
+   document.querySelectorAll('[data-bridge-tab]').forEach(btn=>{
+     btn.setAttribute('aria-selected',btn.dataset.bridgeTab===valid?'true':'false');
+   });
+ }
+ function selectMemoriesTab(tab){
+   const valid=['timeline','threads','bookmarks'].includes(tab)?tab:'timeline';
+   memoriesTab=valid;
+   if($('memoriesTimelinePanel'))$('memoriesTimelinePanel').hidden=valid!=='timeline';
+   if($('memoriesThreadsPanel'))$('memoriesThreadsPanel').hidden=valid!=='threads';
+   if($('memoriesBookmarksPanel'))$('memoriesBookmarksPanel').hidden=valid!=='bookmarks';
+   document.querySelectorAll('[data-memories-tab]').forEach(btn=>{
+     btn.setAttribute('aria-selected',btn.dataset.memoriesTab===valid?'true':'false');
+   });
+ }
+ function selectSettingsTab(tab){
+   const valid=['appearance','recording','handoff','privacy','device','storage','advanced'].includes(tab)?tab:'appearance';
+   settingsTab=valid;
+   document.querySelectorAll('[data-settings-panel]').forEach(panel=>{
+     panel.hidden=panel.dataset.settingsPanel!==valid;
+   });
+   document.querySelectorAll('[data-settings-tab]').forEach(btn=>{
+     btn.setAttribute('aria-selected',btn.dataset.settingsTab===valid?'true':'false');
+   });
+ }
+ function setImportDrawerOpen(open){
+   const drawer=$('importDrawer'),toggle=$('toggleImportDrawer');
+   if(!drawer)return;
+   drawer.hidden=!open;
+   if(toggle){
+     toggle.setAttribute('aria-expanded',open?'true':'false');
+     toggle.textContent=open?'收起导入':'导入文件';
+   }
+ }
+ function selectView(next,opts={}){
+   if(!token)return;
+   let target=next;
+   if(target==='notes'){target='bridge';opts={...opts,bridgeTab:'notes'}}
+   else if(target==='privacy'){target='settings';opts={...opts,settingsTab:'privacy'}}
+   if(!['home','memories','archive','bridge','settings'].includes(target))return;
+   if(busy&&target!==view){showNotice('本机操作正在进行，请完成后再切换。');return}
+   if(view==='bridge'&&target!=='bridge')hideSecret();
+   view=target;
    document.querySelectorAll('.view').forEach(node=>node.hidden=node.id!==view);
-   document.querySelectorAll('nav button').forEach(node=>{
+   document.querySelectorAll('.primary-nav button').forEach(node=>{
      if(node.dataset.view===view)node.setAttribute('aria-current','page');
      else node.removeAttribute('aria-current');
    });
+   if(view==='bridge'&&opts.bridgeTab)selectBridgeTab(opts.bridgeTab);
+   if(view==='memories'&&opts.memoriesTab)selectMemoriesTab(opts.memoriesTab);
+   if(view==='settings'&&opts.settingsTab)selectSettingsTab(opts.settingsTab);
+   if(view==='archive'&&opts.openImport)setImportDrawerOpen(true);
    window.scrollTo({top:0});
  }
  async function api(path,data){
@@ -537,8 +707,9 @@
    $('importSubmit').disabled=disabled||!$('importFile').files.length;
    if($('importStagedBatch'))$('importStagedBatch').disabled=disabled||!stagedDropFiles.length;
    const canHandoff=!disabled&&!!$('handoffSourceAgent')?.value&&!!$('handoffTargetAgent')?.value&&$('handoffSourceAgent').value!==$('handoffTargetAgent').value;
+   const wantNotes=!!$('handoffIncludeNotes')?.checked;
    if($('handoffPreviewBtn'))$('handoffPreviewBtn').disabled=!canHandoff;
-   if($('handoffApplyBtn'))$('handoffApplyBtn').disabled=!canHandoff||!handoffPreview||!handoffPreview.preview_id||!handoffPreview.count||handoffPreview.src!==$('handoffSourceAgent').value||handoffPreview.dst!==$('handoffTargetAgent').value;
+   if($('handoffApplyBtn'))$('handoffApplyBtn').disabled=!canHandoff||!handoffPreview||!handoffPreview.preview_id||!handoffPreview.totalCount||handoffPreview.src!==$('handoffSourceAgent').value||handoffPreview.dst!==$('handoffTargetAgent').value||handoffPreview.includeNotes!==wantNotes;
    if($('openPrivacySightline'))$('openPrivacySightline').disabled=disabled||!$('privacySightlineAgent')?.value;
    $('batchUndoBtn').disabled=disabled||!(state.batch_privacy_ops||[]).some(op=>!(op.undone||op.undone_at));
    if($('runWebSyncBtn'))$('runWebSyncBtn').disabled=disabled||!state.web_sync?.enabled||!!state.kill_switch?.paused;
@@ -548,8 +719,10 @@
  function applyReaderFontSize(size){
    const val=size==='large'?'large':'normal';
    readerFontSize=val;
+   document.body.classList.toggle('reader-font-large',val==='large');
    if($('threadDialog'))$('threadDialog').classList.toggle('reader-large',val==='large');
    if($('threadFontToggle'))$('threadFontToggle').textContent=val==='large'?'标准字号':'大字号';
+   if($('readerFontQuickBtn'))$('readerFontQuickBtn').textContent=val==='large'?'标准字号':'大字号阅读';
    if($('readerFontSelect'))$('readerFontSelect').value=val;
  }
  function renderDesktopControls(){
@@ -589,8 +762,9 @@
        osDropNames.push(...files.map(f=>neutralName(typeof f==='string'?f:(f?.filename||f?.path||''))).filter(Boolean));
        $('osDroppedText').textContent='已接收到拖放到启动图标的 '+osDropNames.length+' 份文件：'+osDropNames.join('、')+'。为防止未经预览自动读取本机磁盘，请直接将它们拖入下方虚线框或点选后预览导入。';
        $('osDroppedBanner').hidden=false;
+       setImportDrawerOpen(true);
        // A newly arrived desktop file must not change views or overwrite an in-progress edit.
-       if(view!=='archive'&&!document.querySelector('dialog[open]'))showNotice('有新拖放文件等待机主确认，请到「人生档案」查看。');
+       if(view!=='archive'&&!document.querySelector('dialog[open]'))showNotice('有新拖放文件等待机主确认，请到「档案」查看。');
      }
    }catch{}
    finally{if(osDropCheckingEpoch===epoch)osDropCheckingEpoch=null}
@@ -621,6 +795,9 @@
    state={...emptyState(),...data};verified=true;clearHandoffPreview();
    if(state.ui_preferences?.theme)applyTheme(state.ui_preferences.theme);
    if(typeof state.ui_preferences?.onboarding_dismissed==='boolean')onboardingDismissed=state.ui_preferences.onboarding_dismissed;
+   applyHeroAppearance(state.ui_preferences?.hero_scene||'forest_desk',state.ui_preferences?.custom_backdrop||null);
+   attachmentPreviewCache.clear();
+   recordRevisionsCache.clear();
    if(!batchFilteredRecords.length&&state.records.length)batchFilteredRecords=state.records.slice();
    else{
      const validIds=new Set(state.records.map(r=>r.id));
@@ -740,11 +917,17 @@
    const card=$('onboardingCard');
    const hasDemo=verified&&state.records.some(r=>tagsOf(r).includes('演示样本'));
    if($('archiveDemoBar'))$('archiveDemoBar').hidden=!hasDemo;
-   if(!verified||onboardingDismissed){card.hidden=true;return}
+   const showBtn=$('homeShowOnboardingBtn');
+   if(!verified){card.hidden=true;if(showBtn)showBtn.hidden=true;return}
    const hasRecord=state.records.length>0;
    const hasAgent=state.agents.some(a=>!a.revoked);
    const hasGrant=state.grants.some(g=>g.active!==false);
-   if(hasRecord&&hasAgent&&hasGrant){card.hidden=true;return}
+   if(onboardingDismissed||(hasRecord&&hasAgent&&hasGrant)){
+     card.hidden=true;
+     if(showBtn)showBtn.hidden=false;
+     return;
+   }
+   if(showBtn)showBtn.hidden=true;
    card.hidden=false;
    $('stepRecord').classList.toggle('done',hasRecord);
    $('stepRecordBadge').textContent=hasRecord?'✓':'1';
@@ -769,7 +952,7 @@
  }
  function startGrantForRecord(record){
    if(!verified||busy)return;
-   selectView('bridge');
+   selectView('bridge',{bridgeTab:'grants'});
    $('grantRecord').value=String(record.id);
    chosen={id:record.id,version:record.version};
    $('grantRecordInfo').textContent='已锁定记录的当前版本 '+text(chosen.version)+'，摘要不会自动包含原文。';
@@ -792,7 +975,7 @@
  function recordNode(record,recent=false,ovMap=null,terms=null){
    const {box,head}=itemNode(label(record),terms);
    const badges=element('div','','tag-group');
-   badges.append(element('span','仅本机原文','tag'));
+   badges.append(element('span',record.attachment?('原件 · '+neutralName(record.attachment.filename)):'仅本机原文','tag'));
    if(record.record_kind&&record.record_kind!=='fact')badges.append(element('span',kindLabel(record.record_kind),'tag warn'));
    if(record.review_status==='pending_review')badges.append(element('span','待核对','tag bad'));
    if(record.needs_attribution_prompt||record.source_reliability==='unverified')badges.append(element('span','待确认归属','tag warn'));
@@ -936,8 +1119,8 @@
    for(const bm of raw){
      const wrap=element('span','','preset-chip bookmark-chip');
      const openBtn=element('button',text(bm.label||bm.thread_key),'bm-open');
-     openBtn.type='button';openBtn.style.border='0';openBtn.style.background='transparent';openBtn.style.padding='0';openBtn.style.minHeight='20px';openBtn.style.color='inherit';
-     openBtn.addEventListener('click',()=>openThreadDialog(bm.thread_key,bm.source_filter||null,0));
+     openBtn.type='button';
+     openBtn.addEventListener('click',()=>openThreadDialog(bm.thread_key,bm.source_filter||null,0,'',true));
      const rm=element('button','×','bm-remove');rm.type='button';rm.title='移出书签栏';
      rm.addEventListener('click',()=>{
        const next=raw.filter(x=>x.thread_key!==bm.thread_key);
@@ -956,6 +1139,7 @@
    const picked=bookmarked[0]||threads[0];
    continueReadingTarget={
      threadKey:picked.thread_key,
+     hasBookmark:!!picked.bookmark?.last_record_id,
      sourceFilter:{source_name:picked.source_name||'',source_type:picked.source_type||'',source_channel:picked.source_channel||'',source_conversation_ref:picked.source_conversation_ref||''}
    };
    const displayTitle=text(picked.first_title||picked.thread_key);
@@ -1004,18 +1188,541 @@
      }
      card.append(element('p',subParts.join(' · '),'source-label'));
      const srcFilter={source_name:t.source_name||'',source_type:t.source_type||'',source_channel:t.source_channel||'',source_conversation_ref:t.source_conversation_ref||''};
-     card.append(append(element('div','','actions'),button(t.bookmark?.last_record_id?'从书签继续连读':'继续连读',()=>openThreadDialog(t.thread_key,srcFilter,0),'primary')));
+     const hasBm=!!t.bookmark?.last_record_id;
+     card.append(append(element('div','','actions'),button(hasBm?'从书签继续连读':'继续连读',()=>openThreadDialog(t.thread_key,srcFilter,0,'',hasBm),'primary')));
      box.append(card);
    }
+ }
+ function openRecordInReader(recordId,layer='original',enterMobile=true){
+   selectedRecordId=recordId;
+   readerLayer=layer||'original';
+   if(view!=='archive')selectView('archive');
+   threadsViewMode=false;
+   if($('toggleThreadsView'))$('toggleThreadsView').textContent='连续会话';
+   if($('librarySplit')){
+     $('librarySplit').hidden=false;
+     if(enterMobile&&window.innerWidth<=960)$('librarySplit').classList.add('mobile-reading');
+   }
+   renderRecords();
+   setBusy(busy);
+ }
+ function setReaderLayer(nextLayer){
+   const valid=['original','derived','history','privacy'].includes(nextLayer)?nextLayer:'original';
+   readerLayer=valid;
+   document.querySelectorAll('[data-reader-layer]').forEach(btn=>{
+     btn.setAttribute('aria-selected',btn.dataset.readerLayer===valid?'true':'false');
+   });
+   if($('readerLayerOriginal'))$('readerLayerOriginal').hidden=valid!=='original';
+   if($('readerLayerDerived'))$('readerLayerDerived').hidden=valid!=='derived';
+   if($('readerLayerHistory'))$('readerLayerHistory').hidden=valid!=='history';
+   if($('readerLayerPrivacy'))$('readerLayerPrivacy').hidden=valid!=='privacy';
+   const rec=selectedRecordId?byId(state.records,selectedRecordId):null;
+   if(rec&&valid==='history')loadReaderHistory(rec);
+ }
+ async function loadReaderAttachmentPreview(record){
+   const box=$('readerAttachmentBox'),pre=$('readerAttachmentPre'),metaEl=$('readerAttachmentMeta'),titleEl=$('readerAttachmentTitle');
+   if(!box||!record?.attachment){if(box)box.hidden=true;return}
+   const att=record.attachment;
+   box.hidden=false;
+   if(titleEl)titleEl.textContent='本机原件 · '+neutralName(att.filename);
+   if($('readerAttachmentDownloadBtn'))$('readerAttachmentDownloadBtn').onclick=()=>downloadAttachment(record.id);
+   if($('readerAttachmentVerifyBtn'))$('readerAttachmentVerifyBtn').onclick=()=>openEvidenceVerify(record);
+   const cacheKey=record.id+':'+text(att.sha256);
+   const renderPreviewData=data=>{
+     const baseMeta=text(att.size)+' 字节 · '+text(att.media_type)+' · SHA-256 '+text(att.sha256).slice(0,12)+'…';
+     if(data&&data.inline_readable){
+       if(metaEl)metaEl.textContent=baseMeta+' · 本机安全纯文本预览（'+(data.encoding||'utf-8')+(data.truncated?'，已截断前 128 KiB':'，完整显示')+'）';
+       if(pre){pre.textContent=text(data.text);pre.hidden=false}
+     }else{
+       const why=data?.reason==='too_large'?'文件超过 128 KiB 内联预览上限，请点击「下载原件」在本机查看。':'二进制原件仅保留字节存证，支持安全下载，不自动解析执行。';
+       if(metaEl)metaEl.textContent=baseMeta+' · '+why;
+       if(pre){pre.textContent='';pre.hidden=true}
+     }
+   };
+   if(attachmentPreviewCache.has(cacheKey)){renderPreviewData(attachmentPreviewCache.get(cacheKey));return}
+   if(metaEl)metaEl.textContent=text(att.size)+' 字节 · 正在读取本机安全预览……';
+   if(pre){pre.textContent='';pre.hidden=true}
+   const epoch=sessionEpoch, targetId=record.id;
+   try{
+     const data=await api('/owner/attachment/'+encodeURIComponent(record.id)+'/preview');
+     if(epoch!==sessionEpoch)return;
+     attachmentPreviewCache.set(cacheKey,data);
+     if(selectedRecordId===targetId)renderPreviewData(data);
+   }catch{
+     if(epoch===sessionEpoch&&selectedRecordId===targetId)renderPreviewData({inline_readable:false,reason:'binary_download_only'});
+   }
+ }
+ async function loadReaderHistory(record){
+   const host=$('readerHistoryContent');
+   if(!host||!record)return;
+   clearNode(host);
+   const cacheKey=record.id+':v'+text(record.version);
+   const draw=revs=>{
+     clearNode(host);
+     if(!revs.length){
+       empty(host,'当前为第 1 版','编辑记录时，续页会自动将旧版本完整留存在修订历史中（非破坏性更新）。');
+       return;
+     }
+     for(let i=0;i<revs.length;i++){
+       const rev=revs[i], prev=revs[i+1]||null;
+       const card=element('article','','item');
+       const head=element('div','','section-title');
+       head.append(element('strong','版本 v'+text(rev.version)+' · '+text(rev.title||'无标题')),element('span',stamp(rev.created_at),'meta'));
+       card.append(head);
+       if(rev.change_summary)card.append(element('p','修订说明：'+text(rev.change_summary),'meta'));
+       card.append(element('p',text(rev.body).slice(0,260)+(text(rev.body).length>260?'…':''),'body'));
+       if(prev){
+         const diff=buildLineDiff(text(prev.body),text(rev.body));
+         if(diff.length){
+           const box=element('div','','diff-box');
+           for(const d of diff.slice(0,24)){
+             box.append(element('div',(d.type==='add'?'+ ':'- ')+d.text,'diff-line '+(d.type==='add'?'diff-add':'diff-del')));
+           }
+           card.append(box);
+         }
+       }
+       host.append(card);
+     }
+   };
+   if(recordRevisionsCache.has(cacheKey)){draw(recordRevisionsCache.get(cacheKey));return}
+   host.append(element('p','正在读取本机修订历史……','fine'));
+   const epoch=sessionEpoch, targetId=record.id;
+   try{
+     const res=await api('/owner/records/revisions?record_id='+encodeURIComponent(record.id));
+     if(epoch!==sessionEpoch)return;
+     const revs=Array.isArray(res?.revisions)?res.revisions:[];
+     recordRevisionsCache.set(cacheKey,revs);
+     if(selectedRecordId===targetId&&readerLayer==='history')draw(revs);
+   }catch(e){
+     if(epoch===sessionEpoch&&selectedRecordId===targetId){clearNode(host);host.append(element('p',friendlyError(e),'fine'))}
+   }
+ }
+ function renderLibraryReader(record,ovMap,searchTerms){
+   const emptyEl=$('readerEmpty'),contentEl=$('readerContent');
+   if(!emptyEl||!contentEl)return;
+   if(!record){emptyEl.hidden=false;contentEl.hidden=true;return}
+   emptyEl.hidden=true;contentEl.hidden=false;
+   $('readerTitle').textContent=label(record);
+   const subParts=[
+     record.occurred_at?'发生于 '+text(record.occurred_at):'',
+     '更新于 '+stamp(record.updated_at),
+     '版本 v'+text(record.version??1),
+     record.source_folder?'文件夹 '+text(record.source_folder):'',
+     Array.isArray(record.participants)&&record.participants.length?'参与人 '+record.participants.join('、'):''
+   ].filter(Boolean);
+   $('readerSubtitle').textContent=subParts.join(' · ');
+
+   const tagsRow=$('readerTagsRow');clearNode(tagsRow);
+   tagsRow.append(element('span','仅本机原文','tag'));
+   tagsRow.append(element('span',kindLabel(record.record_kind),'tag'+(record.record_kind&&record.record_kind!=='fact'?' warn':'')));
+   if(record.source_reliability)tagsRow.append(element('span',reliabilityLabel(record.source_reliability),'tag inactive'));
+   if(record.review_status==='pending_review')tagsRow.append(element('span','待核对','tag bad'));
+   if(record.needs_attribution_prompt||record.source_reliability==='unverified')tagsRow.append(element('span','待确认归属','tag warn'));
+   const ovs=ovMap?ovMap.get(record.id)||[]:[];
+   const sensitiveOv=ovs.find(o=>o.override_mode==='sensitive_exclude'||o.override_mode==='explicit_deny');
+   if(sensitiveOv)tagsRow.append(element('span',overrideLabel(sensitiveOv.override_mode),'tag bad'));
+   for(const tg of tagsOf(record))tagsRow.append(element('span','#'+tg,'tag inactive'));
+
+   const acts=$('readerActionsRow');clearNode(acts);
+   if(record.continuity?.thread_key)acts.append(button('连读本组',()=>openThreadDialog(record.continuity.thread_key,record.provenance||null,0),'quiet mini-btn'));
+   acts.append(button('去授权摘要',()=>startGrantForRecord(record),'quiet mini-btn'));
+   acts.append(button('编辑',()=>openEdit(record),'quiet mini-btn'));
+   acts.append(button('删除',()=>removeRecord(record.id),'danger mini-btn'));
+
+   // Layer 1: Original & Body
+   const bodyEl=$('readerBodyText');clearNode(bodyEl);
+   if(text(record.body).trim())appendHighlightedText(bodyEl,text(record.body),searchTerms||[]);
+   else bodyEl.append(element('span','（此条目为纯原件存证，无额外正文文字。）','fine'));
+   loadReaderAttachmentPreview(record);
+
+   // Layer 2: AI Derived & Grants
+   const derivedEl=$('readerDerivedContent');clearNode(derivedEl);
+   const provCard=element('section','','item');
+   provCard.append(element('strong','记录来源与分层标注'));
+   const provLines=[
+     '记录性质：'+kindLabel(record.record_kind)+'（与本人事实、原件存证清晰区分）',
+     '来源可信度：'+reliabilityLabel(record.source_reliability||'original')
+   ];
+   if(record.provenance){
+     const p=record.provenance;
+     const name=neutralName(p.source_name);
+     const type=({md:'Markdown',txt:'纯文本',chat:'对话',export:'标准导出',other:'原件或其他'})[p.source_type]||'其他';
+     const id=text(p.external_id);
+     const shown=id&&id.length<=120&&!/[\/:]/.test(id)?' · 来源编号 '+id:'';
+     const extras=[];
+     if(p.source_channel)extras.push('渠道 '+text(p.source_channel));
+     if(p.source_actor_alias)extras.push('角色 '+text(p.source_actor_alias));
+     if(p.source_conversation_ref)extras.push('会话 '+text(p.source_conversation_ref));
+     provLines.push('来源：'+name+' · '+type+shown+(extras.length?' · '+extras.join(' · '):''));
+   }
+   if(record.imported_by_agent_id)provLines.push('导入助手：'+agentName(record.imported_by_agent_id)+' · ID '+text(record.imported_by_agent_id));
+   if(record.continuity?.thread_key)provLines.push('连续会话：'+text(record.continuity.thread_key)+(record.continuity.sequence_no!=null?' #'+text(record.continuity.sequence_no):'')+' · '+continuityStateLabel(record.continuity.continuity_state||'complete'));
+   if(record.evidence?.source_quote)provLines.push('绑定引句：'+text(record.evidence.source_quote));
+   for(const ln of provLines)provCard.append(element('p',ln,'meta'));
+   derivedEl.append(provCard);
+
+   const recGrants=state.grants.filter(g=>String(g.record_id)===String(record.id));
+   const gCard=element('section','','item');
+   gCard.append(element('strong','已为该记录签发的 AI 摘要（'+recGrants.filter(g=>g.active!==false).length+' 条生效）'));
+   if(!recGrants.length){
+     gCard.append(element('p','目前没有任何 AI 助手能读到此记录。需要分享摘要时可点击右上角「去授权摘要」。','fine'));
+   }else{
+     for(const g of recGrants){
+       const row=element('div','','permission-note');
+       const info=element('div');
+       info.append(element('strong',agentName(g.agent_id)+' · '+(g.active===false?'已失效/撤回':slotLabel(g.brief_slot))));
+       info.append(element('p',text(g.excerpt),'meta'));
+       row.append(info);
+       if(g.active!==false)row.append(button('撤回摘要',()=>revokeGrant(g.id),'danger mini-btn'));
+       gCard.append(row);
+     }
+   }
+   derivedEl.append(gCard);
+
+   // Layer 4: Review & Privacy Controls
+   const privEl=$('readerPrivacyContent');clearNode(privEl);
+   const pCard=element('section','','item');
+   pCard.append(element('strong','核对状态与隐私边界控制'));
+   const pBtns=element('div','','actions actions-start');
+   if(record.review_status==='pending_review')pBtns.append(button('确认采纳',()=>confirmRecordReview(record.id),'primary'));
+   if(record.needs_attribution_prompt||record.source_reliability==='unverified')pBtns.append(button('确认归属',()=>openAttributionDialog(record),'quiet'));
+   if(record.evidence||record.attachment)pBtns.append(button('核验原件',()=>openEvidenceVerify(record),'quiet'));
+   if(sensitiveOv)pBtns.append(button('解除敏感保护',()=>clearOverride(sensitiveOv.id),'quiet'));
+   else pBtns.append(button('设为敏感保护',()=>markRecordSensitive(record),'quiet'));
+   if(record.imported_by_agent_id&&record.import_batch_id)pBtns.append(button('撤销整批导入',()=>removeImportBatch(record.import_batch_id),'danger'));
+   pBtns.append(button('修订历史弹窗',()=>openRecordRevisions(record),'quiet'));
+   pCard.append(element('p',sensitiveOv?'当前受「'+overrideLabel(sensitiveOv.override_mode)+'」保护：所有批量授权与长期规则均自动跳过。':'当前遵循默认规则（仅本机私密，未授权不外发）。','fine'));
+   pCard.append(pBtns);
+   privEl.append(pCard);
+
+   // Collapsible technical metadata drawer
+   const techGrid=$('readerTechMetaGrid');
+   if(techGrid){
+     clearNode(techGrid);
+     const pairs=[
+       ['记录 ID',text(record.id)],
+       ['当前版本','v'+text(record.version??1)],
+       ['核对状态',record.review_status==='pending_review'?'待核对':'已确认'],
+       ['来源渠道',text(record.provenance?.source_channel||'本机手写')],
+       ['来源编号',text(record.provenance?.external_id||'无')],
+       ['连续分组',text(record.continuity?.thread_key||'无')],
+       ['原件 SHA-256',text(record.attachment?.sha256||record.evidence?.original_sha256||'无')]
+     ];
+     for(const [k,v] of pairs){
+       const cell=element('div');
+       cell.append(element('div',k,'hint'),element('code',v));
+       techGrid.append(cell);
+     }
+   }
+   setReaderLayer(readerLayer);
+ }
+ function renderLibrarySummary(){
+   const bar=$('librarySummaryBar'),srcDrawer=$('sourceBreakdownDrawer'),srcGrid=$('sourceBreakdownGrid');
+   if(!bar)return;
+   clearNode(bar);
+   if(!verified){if(srcDrawer)srcDrawer.hidden=true;return}
+   const summary=state.library_summary;
+   const cats=Array.isArray(summary?.categories)&&summary.categories.length?summary.categories:[
+     {key:'handwritten',label:'本机手写与随想',count:state.records.filter(r=>!r.attachment&&!r.imported_by_agent_id).length,unit:'条'},
+     {key:'attachments',label:'原件与附件档案',count:state.records.filter(r=>!!r.attachment).length,unit:'份文件'},
+     {key:'threads',label:'连续长会话',count:(state.threads||[]).length,unit:'段会话'},
+     {key:'agent_imports',label:'助手导入与整理',count:state.records.filter(r=>!!r.imported_by_agent_id).length,unit:'条',pending:state.records.filter(r=>r.review_status==='pending_review').length},
+     {key:'notes',label:'跨助手手记',count:(state.notes||[]).filter(n=>n.status==='active').length,unit:'篇'}
+   ];
+   for(const cat of cats){
+     const card=element('button','','lib-cat-card'+(libraryCategoryFilter===cat.key?' active':''));
+     card.type='button';
+     const num=element('div','','lib-cat-num');
+     num.append(document.createTextNode(String(cat.count??0)),element('small',text(cat.unit||'条')));
+     const meta=element('div','','lib-cat-meta');
+     if(cat.key==='attachments'&&(cat.readable!=null||cat.download_only!=null)){
+       meta.append(element('span','可直读 '+text(cat.readable||0)+' · 仅下载 '+text(cat.download_only||0)));
+     }else if(cat.key==='threads'&&Number(cat.gaps||0)>0){
+       meta.append(element('span','含缺口 '+text(cat.gaps)+' 处','warn-txt'));
+     }else if(cat.key==='agent_imports'&&Number(cat.pending||0)>0){
+       meta.append(element('span','待核对 '+text(cat.pending)+' 条','warn-txt'));
+     }else if(cat.key==='handwritten'&&Number(cat.unknown_author||0)>0){
+       meta.append(element('span','待确认归属 '+text(cat.unknown_author)+' 条','warn-txt'));
+     }else if(cat.key==='notes'){
+       meta.append(element('span','已交接 '+text(cat.handed_off||0)+' 条'));
+     }else{
+       meta.append(element('span','独立口径计数'));
+     }
+     card.append(element('span',text(cat.label),'lib-cat-label'),num,meta);
+     card.addEventListener('click',()=>{
+       if(cat.key==='notes'){selectView('bridge',{bridgeTab:'notes'});return}
+       if(cat.key==='threads'){
+         libraryCategoryFilter=null;threadsViewMode=true;
+         if($('toggleThreadsView'))$('toggleThreadsView').textContent='返回记录列表';
+         renderRecords();setBusy(busy);return;
+       }
+       threadsViewMode=false;
+       if($('toggleThreadsView'))$('toggleThreadsView').textContent='连续会话';
+       libraryCategoryFilter=libraryCategoryFilter===cat.key?null:cat.key;
+       recordPageLimit=40;
+       renderRecords();setBusy(busy);
+     });
+     bar.append(card);
+   }
+   const sources=Array.isArray(summary?.by_source)?summary.by_source:[];
+   if(srcDrawer&&srcGrid){
+     clearNode(srcGrid);
+     srcDrawer.hidden=!sources.length;
+     if($('sourceBreakdownSummary'))$('sourceBreakdownSummary').textContent='按来源渠道查看分布（共 '+sources.length+' 个来源，仅展示同口径记录数）';
+     for(const s of sources){
+       const parts=[text(s.source_name),'·',text(s.record_count)+' 条'];
+       if(Number(s.attachment_count)>0)parts.push('('+text(s.attachment_count)+' 份原件)');
+       if(Number(s.pending_count)>0)parts.push('待核对 '+text(s.pending_count));
+       srcGrid.append(element('span',parts.join(' '),'source-pill-stat'));
+     }
+   }
+ }
+ async function runHomeQuickSnapshot(){
+   if(!verified||busy||!token)return;
+   homeActionState.snapshot='running';renderHomeActions();
+   const ok=await mutate('/owner/snapshots/create',{note:'首页一键保护快照'},res=>'已创建本机保护快照 '+text(res?.id||'')+'。');
+   homeActionState.snapshot=ok?'done':'failed';
+   renderHomeActions();
+ }
+ async function runHomeQuickWebSync(){
+   if(!verified||busy||!token)return;
+   homeActionState.webSync='running';renderHomeActions();
+   const ok=await mutate('/owner/web-sync/export',{},res=>'已导出 '+text(res?.exported_count||0)+' 条允许通道记录到本机目录。');
+   homeActionState.webSync=ok?'done':'failed';
+   renderHomeActions();
+ }
+ async function refreshSystemHealth(announce=false){
+   if(!verified||!token)return;
+   homeActionState.health='running';renderHomeActions();
+   try{
+     const h=await api('/owner/system/health');
+     state.system_health=h;
+     homeActionState.health=h?.ok?'done':'failed';
+     renderHomeActions();renderSettingsHealth();
+     if(announce)showNotice(h?.ok?'本机数据库与服务健康体检通过（SQLite quick_check: ok）。':'本机健康检测发现异常，请前往「设置 → 设备与本地运行」查看。',!h?.ok);
+   }catch(e){
+     homeActionState.health='failed';homeActionState.lastError=friendlyError(e);
+     renderHomeActions();renderSettingsHealth();
+     if(announce)showNotice(friendlyError(e),true);
+   }
+ }
+ function buildActionStatusRow(title,pillText,pillCls,detail,buttons){
+   const row=element('div','','action-status-row');
+   const info=element('div','','action-status-info');
+   const head=element('div','','action-status-head');
+   head.append(element('strong',title),element('span',pillText,'status-pill '+pillCls));
+   info.append(head,element('p',detail,'meta'));
+   const btns=element('div','','action-status-btns');
+   for(const b of buttons)btns.append(b);
+   row.append(info,btns);
+   return row;
+ }
+ function renderHomeActions(){
+   const box=$('homeActionBar');
+   if(!box)return;
+   clearNode(box);
+   if(!verified){box.append(element('p','连接本机服务后将显示实时状态与可执行动作。','fine'));return}
+   const activeAgents=state.agents.filter(a=>!a.revoked);
+   const activeGrants=state.grants.filter(g=>g.active!==false);
+   const pending=state.records.filter(r=>r.review_status==='pending_review').length;
+   const unknownAuth=state.records.filter(r=>r.needs_attribution_prompt||r.source_reliability==='unverified').length;
+   const paused=!!state.kill_switch?.paused;
+   const snaps=Array.isArray(state.snapshots)?state.snapshots:[];
+   const ws=state.web_sync||{};
+
+   // 1. AI Memory Bridge
+   const bridgePill=paused?['已熔断暂停','failed']:activeAgents.length?['已连接 · '+activeAgents.length+' 位助手','done']:['未连接','unconnected'];
+   const bridgeDetail=paused?'全部外部 AI 读取与导入已暂停；可在隐私设置恢复。':activeAgents.length?('当前已开放 '+activeGrants.length+' 条摘要授权，可随时检查助手视角。'):'尚未创建 AI 助手；创建后按向导粘贴配置即可连接。';
+   box.append(buildActionStatusRow('AI 记忆桥接入',bridgePill[0],bridgePill[1],bridgeDetail,[
+     button(paused?'去解除熔断':activeAgents.length?'管理助手':'连接助手',()=>paused?selectView('settings',{settingsTab:'privacy'}):selectView('bridge',{bridgeTab:'agents'}),'quiet mini-btn')
+   ]));
+
+   // 2. Pending review & attribution
+   const todoCount=pending+unknownAuth;
+   const orgPill=todoCount?['待整理 · '+todoCount+' 项','running']:['已完成','done'];
+   const orgDetail=todoCount?('待核对助手导入 '+pending+' 条 · 待确认归属 '+unknownAuth+' 条。'):'目前没有待核对导入或未确认归属记录。';
+   box.append(buildActionStatusRow('导入核对与归属整理',orgPill[0],orgPill[1],orgDetail,[
+     button(todoCount?'立即核对':'浏览档案',()=>{
+       if(pending)$('archiveFilter').value='pending_review';
+       else if(unknownAuth)$('archiveFilter').value='unknown_author';
+       else $('archiveFilter').value='all';
+       selectView('archive');renderRecords();setBusy(busy);
+     },'quiet mini-btn')
+   ]));
+
+   // 3. Local Snapshot Backup
+   const snapSt=homeActionState.snapshot;
+   const snapPill=snapSt==='running'?['进行中','running']:snapSt==='failed'?['失败','failed']:snaps.length?['已完成 · '+snaps.length+' 份','done']:['未备份','unconnected'];
+   const snapDetail=snapSt==='failed'?'上次备份未能完成，可重试。':snaps.length?('最近快照：'+stamp(snaps[0].created_at)):'建议在整理或升级前保存一份本机保护快照。';
+   box.append(buildActionStatusRow('本机快照备份',snapPill[0],snapPill[1],snapDetail,[
+     button(snapSt==='failed'?'重试':'立即备份',runHomeQuickSnapshot,'quiet mini-btn')
+   ]));
+
+   // 4. Local Static Web Sync (honest: never pretend unconfigured sync is active)
+   const wsSt=homeActionState.webSync;
+   const wsPill=paused&&ws.enabled?['熔断暂停','failed']:wsSt==='running'?['进行中','running']:wsSt==='failed'?['失败','failed']:ws.enabled?(ws.last_export_at?['已完成 · '+(ws.last_export_count||0)+' 条','done']:['已开启 · 待导出','running']):['未开启','unconnected'];
+   const wsDetail=!ws.enabled?'默认关闭；如需导出允许通道记录到本机目录，请前往设置开启。':paused?'全局熔断期间暂停导出。':ws.last_export_at?('上次导出：'+stamp(ws.last_export_at)):'已开启本机导出通道，可立即执行一次同步。';
+   box.append(buildActionStatusRow('本机静态同步',wsPill[0],wsPill[1],wsDetail,[
+     ws.enabled&&!paused?button(wsSt==='failed'?'重试':'立即导出',runHomeQuickWebSync,'quiet mini-btn'):button('前往设置',()=>selectView('settings',{settingsTab:'storage'}),'quiet mini-btn')
+   ]));
+
+   if($('homeHealthSummary')){
+     const health=state.system_health;
+     const okText=health?('本机 SQLite 校验：'+(health.db_integrity==='ok'?'正常':'需检查')+' · 架构 v'+text(health.schema_version||8)):'点击「检测」实时校验本机 SQLite 与各通道真实状态。';
+     $('homeHealthSummary').textContent=okText;
+   }
+ }
+ function renderMemoriesView(){
+   const tList=$('memoriesTimelineList'),thList=$('memoriesThreadList'),bmList=$('memoriesBookmarksList');
+   if(!tList||!thList||!bmList)return;
+   clearNode(tList);clearNode(thList);clearNode(bmList);
+   if($('memoriesContinueStrip')){
+     if(continueReadingTarget&&$('continueReadingStrip')&&!$('continueReadingStrip').hidden){
+       $('memoriesContinueStrip').hidden=false;
+       if($('memoriesContinueTitle'))$('memoriesContinueTitle').textContent=$('continueReadingTitle').textContent;
+       if($('memoriesContinueText'))$('memoriesContinueText').textContent=$('continueReadingText').textContent;
+     }else $('memoriesContinueStrip').hidden=true;
+   }
+   if(!verified){
+     empty(tList,'状态待核对','请刷新本机状态后浏览回忆。');
+     return;
+   }
+   const ovMap=recordOverridesMap();
+   const sorted=state.records.slice().sort((a,b)=>text(b.occurred_at||b.created_at).localeCompare(text(a.occurred_at||a.created_at)));
+   if(!sorted.length){
+     empty(tList,'还没有可以回望的回忆','回到「此刻」写下第一笔记忆，或一键载入虚构「青杉手账」示例档案体验。');
+   }else{
+     let lastGroup=null;
+     for(const r of sorted.slice(0,80)){
+       const g=monthKey(r);
+       if(g!==lastGroup){tList.append(element('h3',g,'timeline-group'));lastGroup=g}
+       const card=recordNode(r,true,ovMap);
+       const bar=element('div','','actions');
+       if(r.continuity?.thread_key)bar.append(button('连读本组',()=>openThreadDialog(r.continuity.thread_key,r.provenance||null,0),'quiet mini-btn'));
+       bar.append(button('在档案中打开阅读',()=>openRecordInReader(r.id,'original',true),'quiet mini-btn'));
+       card.append(bar);
+       tList.append(card);
+     }
+   }
+   const threads=Array.isArray(state.threads)?state.threads:[];
+   if(!threads.length){
+     empty(thList,'暂无连续长会话','导入带连续分组（thread_key）的长对话后，这里会按会话整理并记录你的阅读进度。');
+   }else{
+     for(const t of threads){
+       const {box:card,head}=itemNode(text(t.first_title||t.thread_key));
+       card.classList.add('thread-card');
+       const badges=element('div','','tag-group');
+       badges.append(element('span','共 '+text(t.record_count)+' 段','tag'));
+       if(t.bookmark?.last_record_id)badges.append(element('span','已存书签','tag ok'));
+       if(Number(t.gap_count)>0)badges.append(element('span','缺口 '+text(t.gap_count)+' 处','tag warn'));
+       head.append(badges);
+       card.append(element('p',(t.source_name?'来源 '+neutralName(t.source_name)+' · ':'')+'分组键 '+text(t.thread_key),'meta'));
+       const srcFilter={source_name:t.source_name||'',source_type:t.source_type||'',source_channel:t.source_channel||'',source_conversation_ref:t.source_conversation_ref||''};
+       const hasBm=!!t.bookmark?.last_record_id;
+       card.append(append(element('div','','actions'),button(hasBm?'从书签继续连读':'开始连读',()=>openThreadDialog(t.thread_key,srcFilter,0,'',hasBm),'primary')));
+       thList.append(card);
+     }
+   }
+   const bms=Array.isArray(state.ui_preferences?.reading_bookmarks)?state.ui_preferences.reading_bookmarks:[];
+   if(!bms.length){
+     empty(bmList,'还没有固定书签','打开任意连续长会话，点击右上角「固定到书签栏」，即可随时回到此处续读。');
+   }else{
+     for(const bm of bms){
+       const {box:card}=itemNode(text(bm.label||bm.thread_key));
+       card.append(element('p','会话键：'+text(bm.thread_key),'meta'));
+       card.append(append(element('div','','actions'),
+         button('打开续读',()=>openThreadDialog(bm.thread_key,bm.source_filter||null,0,'',true),'primary mini-btn'),
+         button('移出书签',()=>savePinnedBookmarks(bms.filter(x=>x.thread_key!==bm.thread_key),'已移出固定书签。'),'quiet mini-btn')
+       ));
+       bmList.append(card);
+     }
+   }
+ }
+ function renderSettingsHealth(){
+   const grid=$('settingsHealthGrid'),diag=$('settingsDiagSummary'),handoffSum=$('settingsHandoffSummary');
+   const rt=state.runtime||{};
+   const activeAgents=state.agents.filter(a=>!a.revoked).length;
+   const activeGrants=state.grants.filter(g=>g.active!==false).length;
+   if(handoffSum){
+     handoffSum.textContent='当前有效助手 '+activeAgents+' 位 · 有效摘要授权 '+activeGrants+' 条 · 生效手记 '+state.notes.filter(n=>n.status==='active').length+' 篇。';
+   }
+   if(diag){
+     diag.textContent='版本 v'+text(rt.version||'0.6.1')+' · 数据架构 v'+text(state.system_health?.schema_version||8)+' · 记录 '+state.records.length+' 条 · 快照 '+state.snapshots.length+' 份 · '+(state.desktop?.active?'桌面独立窗口模式':'轻量网页模式');
+   }
+   if(!grid)return;
+   clearNode(grid);
+   if(!verified)return;
+   const h=state.system_health;
+   const tiles=[
+     ['SQLite 档案库完整性',h?(h.db_integrity==='ok'?'正常':'异常'):'待检测',h?(h.db_integrity==='ok'?'done':'failed'):'unconnected',h?('架构 v'+text(h.schema_version)+' · 记录 '+text(h.record_count)+' 条'):'点击「重新检测」校验 SQLite 文件。'],
+     ['AI 记忆桥状态',state.kill_switch?.paused?'熔断暂停':activeAgents?'已就绪':'未连接',state.kill_switch?.paused?'failed':activeAgents?'done':'unconnected','有效助手 '+activeAgents+' 位 · 有效授权 '+activeGrants+' 条。'],
+     ['本机静态同步',state.web_sync?.enabled?'已开启':'未开启',state.web_sync?.enabled?'done':'unconnected',state.web_sync?.last_export_at?'最近导出 '+stamp(state.web_sync.last_export_at):'默认关闭，绝不自动上传第三方云端。'],
+     ['本机保护快照',state.snapshots.length?'已备份 '+state.snapshots.length+' 份':'尚未备份',state.snapshots.length?'done':'unconnected',state.snapshots.length?'最近备份 '+stamp(state.snapshots[0].created_at):'可在「存储与备份」随时一键创建保护快照。']
+   ];
+   for(const [title,pill,cls,desc] of tiles){
+     const tile=element('div','','health-tile');
+     const head=element('strong');
+     head.append(document.createTextNode(title),element('span',pill,'status-pill '+cls));
+     tile.append(head,element('p',desc,'meta'));
+     grid.append(tile);
+   }
+ }
+ function libraryRowNode(record,ovMap,terms){
+   const card=element('article','','file-row'+(String(record.id)===String(selectedRecordId)?' selected':''));
+   card.tabIndex=0;
+   const head=element('div','','file-row-head');
+   const titleEl=element('h3','','file-row-title');
+   appendHighlightedText(titleEl,label(record),terms||[]);
+   head.append(titleEl,element('span',text(record.occurred_at||stamp(record.updated_at).slice(0,11)),'file-row-date'));
+   card.append(head);
+   const snippetText=text(record.body).replace(/\s+/g,' ').trim();
+   if(record.attachment){
+     const attName=neutralName(record.attachment.filename);
+     const attSize=Number(record.attachment.size);
+     const attSizeStr=Number.isFinite(attSize)&&attSize>=1024?(Math.max(1,Math.round(attSize/1024))+' KB'):(text(record.attachment.size)+' B');
+     const attLine=element('p','','file-row-file');
+     attLine.title='原件附件：'+attName+'（'+attSizeStr+'）';
+     appendHighlightedText(attLine,'原件：'+attName+' · '+attSizeStr,terms||[]);
+     card.append(attLine);
+   }
+   if(snippetText)card.append(element('p',snippetText.slice(0,120),'file-row-snippet'));
+   const foot=element('div','','file-row-foot');
+   const badges=element('div','','tag-group');
+   if(record.attachment)badges.append(element('span','原件','tag'));
+   else if(record.record_kind&&record.record_kind!=='fact')badges.append(element('span',kindLabel(record.record_kind),'tag warn'));
+   else badges.append(element('span','本机原文','tag'));
+   if(record.review_status==='pending_review')badges.append(element('span','待核对','tag bad'));
+   if(record.needs_attribution_prompt||record.source_reliability==='unverified')badges.append(element('span','待确认归属','tag warn'));
+   const ovs=ovMap?ovMap.get(record.id)||[]:[];
+   if(ovs.some(o=>o.override_mode==='sensitive_exclude'||o.override_mode==='explicit_deny'))badges.append(element('span','已保护','tag bad'));
+   if(record.continuity?.thread_key)badges.append(element('span','会话 #'+text(record.continuity.sequence_no??''),'tag inactive'));
+   foot.append(badges);
+   if(record.source_folder)foot.append(element('span',text(record.source_folder),'hint'));
+   card.append(foot);
+   const pick=()=>{
+     selectedRecordId=record.id;
+     if($('librarySplit')&&window.innerWidth<=960)$('librarySplit').classList.add('mobile-reading');
+     renderRecords();setBusy(busy);
+   };
+   card.addEventListener('click',pick);
+   card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick()}});
+   return card;
  }
  function renderRecords(){
    const list=$('recordList'),recent=$('recent'),folderSel=$('archiveFolderFilter');
    clearNode(list);clearNode(recent);
+   renderLibrarySummary();
    renderPendingQueue();
    renderContinueReading();
    renderBookmarksBar();
    renderThreadsDirectory();
-   if(!verified){empty(list,'状态待核对','请刷新本机状态后浏览记录。');empty(recent,'状态待核对','尚未确认当前记录。');if($('archiveResultCount'))$('archiveResultCount').textContent='';return}
+   if(!verified){
+     empty(list,'状态待核对','请刷新本机状态后浏览记录。');
+     empty(recent,'状态待核对','尚未确认当前记录。');
+     if($('archiveResultCount'))$('archiveResultCount').textContent='';
+     renderLibraryReader(null,null,[]);
+     return;
+   }
    const priorFolder=folderSel.value||'all';
    clearNode(folderSel);
    const allF=element('option','全部文件夹');allF.value='all';folderSel.append(allF);
@@ -1023,6 +1730,7 @@
    for(const f of folders){const opt=element('option',f);opt.value=f;folderSel.append(opt)}
    folderSel.value=folders.includes(priorFolder)?priorFolder:'all';
 
+   if($('librarySplit'))$('librarySplit').hidden=threadsViewMode;
    list.hidden=threadsViewMode;
    const ovMap=recordOverridesMap();
    const sortMode=$('archiveSort')?.value||'updated_desc';
@@ -1039,7 +1747,11 @@
    });
    const matches=rows.filter(r=>{
      if(activeBatchFilter&&r.import_batch_id!==activeBatchFilter)return false;
+     if(libraryCategoryFilter==='handwritten'&&(r.attachment||r.imported_by_agent_id))return false;
+     if(libraryCategoryFilter==='attachments'&&!r.attachment)return false;
+     if(libraryCategoryFilter==='agent_imports'&&!r.imported_by_agent_id)return false;
      if(folderFilter!=='all'&&text(r.source_folder).trim()!==folderFilter)return false;
+     if(filter==='attachments'&&!r.attachment)return false;
      if(filter==='pending_review'&&r.review_status!=='pending_review')return false;
      if(filter==='unknown_author'&&!r.needs_attribution_prompt&&r.source_reliability!=='unverified')return false;
      if(filter==='protected'){
@@ -1048,31 +1760,58 @@
      }
      if(['fact','reflection','preference','dialogue','decision','agent_inferred'].includes(filter)&&r.record_kind!==filter)return false;
      if(!searchTerms.length)return true;
-     const haystack=[r.title,r.body,r.occurred_at,r.source_folder,r.continuity?.thread_key,...(r.participants||[]),...tagsOf(r)].map(text).join('\n').toLocaleLowerCase();
+     const haystack=[r.title,r.body,r.occurred_at,r.source_folder,r.continuity?.thread_key,r.attachment?.filename,...(r.participants||[]),...tagsOf(r)].map(text).join('\n').toLocaleLowerCase();
      return searchTerms.every(term=>haystack.includes(term));
    });
-   const hasAnyFilter=!!(searchTerms.length||filter!=='all'||folderFilter!=='all'||activeBatchFilter);
+   const hasAnyFilter=!!(searchTerms.length||filter!=='all'||folderFilter!=='all'||activeBatchFilter||libraryCategoryFilter);
+   const visibleSlice=matches.slice(0,recordPageLimit);
    if($('archiveResultCount')){
-     $('archiveResultCount').textContent=hasAnyFilter?('找到 '+matches.length+' / '+rows.length+' 条'):('共 '+rows.length+' 条记录');
+     const countLabel=hasAnyFilter?('找到 '+matches.length+' / '+rows.length+' 条'):('共 '+rows.length+' 条记录');
+     $('archiveResultCount').textContent=matches.length>visibleSlice.length?(countLabel+'（当前展开 '+visibleSlice.length+' 条）'):countLabel;
    }
    if($('clearArchiveSearch'))$('clearArchiveSearch').hidden=!hasAnyFilter;
-   if(!matches.length)empty(list,hasAnyFilter?'没有找到相符记录':'还没有人生记录',hasAnyFilter?'试试点「清空筛选」或换个关键词。':'回到此刻，写下第一条记忆，或一键载入虚构示例档案。');
-   else if(timelineMode){
-     let lastGroup=null;
-     for(const r of matches){
-       const g=monthKey(r);
-       if(g!==lastGroup){list.append(element('h3',g,'timeline-group'));lastGroup=g}
-       list.append(recordNode(r,false,ovMap,searchTerms));
+   if(!matches.length){
+     selectedRecordId=null;
+     empty(list,hasAnyFilter?'没有找到相符记录':'档案还是空的',hasAnyFilter?'试试点「清空筛选」或换个关键词。':'回到「此刻」写下第一条记忆，点上方「导入文件」，或一键载入虚构示例档案。');
+     renderLibraryReader(null,ovMap,searchTerms);
+   }else{
+     if(!selectedRecordId||!matches.some(r=>String(r.id)===String(selectedRecordId))){
+       selectedRecordId=matches[0].id;
      }
-   }else matches.forEach(r=>list.append(recordNode(r,false,ovMap,searchTerms)));
+     if(timelineMode){
+       let lastGroup=null;
+       for(const r of visibleSlice){
+         const g=monthKey(r);
+         if(g!==lastGroup){list.append(element('h3',g,'timeline-group'));lastGroup=g}
+         list.append(libraryRowNode(r,ovMap,searchTerms));
+       }
+     }else visibleSlice.forEach(r=>list.append(libraryRowNode(r,ovMap,searchTerms)));
+     const activeRec=matches.find(r=>String(r.id)===String(selectedRecordId))||matches[0];
+     renderLibraryReader(activeRec,ovMap,searchTerms);
+   }
+   if(matches.length>visibleSlice.length){
+     const remaining=matches.length-visibleSlice.length;
+     const moreBar=element('div','','actions');
+     moreBar.append(button('显示更多（还有 '+remaining+' 条）',()=>{recordPageLimit+=40;renderRecords();setBusy(busy)},'quiet'));
+     if(remaining<=200){
+       moreBar.append(button('全部展开（共 '+matches.length+' 条）',()=>{recordPageLimit=matches.length;renderRecords();setBusy(busy)},'quiet'));
+     }
+     list.append(moreBar);
+   }
    if(!rows.length)empty(recent,'从第一条开始','你写下的随手记会出现在这里。');
-   else rows.slice(0,3).forEach(r=>recent.append(recordNode(r,true,ovMap)));
+   else rows.slice(0,3).forEach(r=>{
+     const card=recordNode(r,true,ovMap);
+     const act=element('div','','actions');
+     act.append(button('在档案中打开',()=>openRecordInReader(r.id,'original',true),'quiet mini-btn'));
+     card.append(act);
+     recent.append(card);
+   });
    const pending=state.records.filter(r=>r.review_status==='pending_review').length;
    $('pendingSummary').hidden=!pending;
-   if(pending)$('pendingSummary').textContent='有 '+pending+' 条助手导入记录待你核对，可在「人生档案」顶部队列一键批量采纳或整批撤销。';
+   if(pending)$('pendingSummary').textContent='有 '+pending+' 条助手导入记录待你核对，可在「档案」顶部队列一键批量采纳或整批撤销。';
    const unknownAuth=state.records.filter(r=>r.needs_attribution_prompt||r.source_reliability==='unverified').length;
    $('unknownAuthorHint').hidden=!unknownAuth;
-   if(unknownAuth)$('unknownAuthorHint').textContent='有 '+unknownAuth+' 条记录尚未确认发言人或来源可信度，可在「人生档案」中一键确认归属。';
+   if(unknownAuth)$('unknownAuthorHint').textContent='有 '+unknownAuth+' 条记录尚未确认发言人或来源可信度，可在「档案」中一键确认归属。';
  }
  function renderNotes(){
    const list=$('noteList'),grantList=$('noteGrantList'),authorSelect=$('noteFilterAuthor');
@@ -1257,7 +1996,7 @@
    const stale=!!chosen&&!keep;
    optionList(agent,activeAgents,a=>a.name+'（'+zoneLabel(a.trust_zone)+'）',priorAgent);
    optionList(scoped,activeAgents,a=>a.name+'（'+zoneLabel(a.trust_zone)+'）',priorScoped);
-   if(hSrc)optionList(hSrc,verified?state.agents:[],a=>a.name+(a.revoked?'（已撤销）':'（'+zoneLabel(a.trust_zone)+'）'),priorHSrc);
+   if(hSrc)optionList(hSrc,activeAgents,a=>a.name+'（'+zoneLabel(a.trust_zone)+'）',priorHSrc);
    if(hDst)optionList(hDst,activeAgents,a=>a.name+'（'+zoneLabel(a.trust_zone)+'）',priorHDst);
    if(sightSel){
      optionList(sightSel,activeAgents,a=>a.name+'（'+zoneLabel(a.trust_zone)+'）',priorSight);
@@ -1281,7 +2020,7 @@
  }
  function applyScenarioPresetToBridge(preset){
    if(!verified||busy||!preset)return;
-   selectView('bridge');
+   selectView('bridge',{bridgeTab:'agents'});
    const adv=document.querySelector('#createAgent details.advanced-box');
    if(adv)adv.open=true;
    if(preset.trust_zone)$('agentZone').value=preset.trust_zone;
@@ -1640,8 +2379,8 @@
    $('agentCount').textContent=String(state.agents.filter(a=>!a.revoked).length);
    $('grantCount').textContent=String(state.grants.filter(g=>g.active!==false).length);
    $('noteCount').textContent=String(state.notes.filter(n=>n.status==='active').length);
-   renderDesktopControls();renderOnboarding();renderFooter();renderKillSwitch();renderRecords();renderNotes();renderAgents();renderScopedTokens();
-   renderOptions();renderPrivacyOverview();renderBatchCenter();renderRulesAndPresets();renderGrants();renderWebSync();renderSnapshots();renderAudit();
+   renderDesktopControls();renderOnboarding();renderFooter();renderKillSwitch();renderHomeActions();renderRecords();renderMemoriesView();renderNotes();renderAgents();renderScopedTokens();
+   renderOptions();renderPrivacyOverview();renderBatchCenter();renderRulesAndPresets();renderGrants();renderWebSync();renderSnapshots();renderAudit();renderSettingsHealth();
    setBusy(busy);
  }
  function confirmAction(title,description,action){
@@ -1703,7 +2442,7 @@
      else if(useSource&&mcpScript)lines[2]='args = ['+tomlStr(mcpScript)+']';
      lines.push('env_vars = ["RECALLLEAF_API_URL", "RECALLLEAF_AGENT_TOKEN"]');
      return {
-       hint:'写入 ~/.codex/config.toml，并在启动 Codex 前于终端设置 RECALLLEAF_API_URL 与 RECALLLEAF_AGENT_TOKEN（不含明文令牌）。'+srcPathNote,
+       hint:'写入 ~/.codex/config.toml，并在启动 Codex 前于终端设置 RECALLLEAF_API_URL 与 RECALLLEAF_AGENT_TOKEN（不含明文令牌；可在下方切换「连通自检命令」用 --probe 实测连通）。'+srcPathNote,
        code:lines.join('\n')
      };
    }
@@ -1735,9 +2474,10 @@
    }
    if(platform==='env'){
      const installHint=srcRoot?'\n\n# 可选：若希望在任意目录直接使用 python -m public_memory.mcp（免填 cwd / 绝对脚本路径）\n'+py+' -m pip install -e '+tomlStr(srcRoot):'';
-     const probeHint=mcpScript?'\n\n# 任意目录快速自检（校验本机回环地址与令牌环境变量，不打印明文令牌）\n'+py+' '+tomlStr(mcpScript)+' --check':'';
+     const checkTarget=mcpScript?(py+' '+tomlStr(mcpScript)):(py+' -m public_memory.mcp');
+     const probeHint='\n\n# 静态检查（仅校验本机回环地址与令牌格式，不发起网络请求）\n'+checkTarget+' --check\n\n# 实时连通探测（实际连往本机服务校验令牌与熔断状态，不打印明文令牌）\n'+checkTarget+' --probe';
      return {
-       hint:'先在终端设置环境变量，再启动对应客户端（兼容 RECALLLEAF_* 与 MNEMOSYNE_* 前缀）。切勿将真实令牌写入仓库或可同步配置。',
+       hint:'先在终端设置环境变量，再用 --probe 实测本机连通性与令牌有效状态，最后启动对应客户端（兼容 RECALLLEAF_* 与 MNEMOSYNE_* 前缀）。切勿将真实令牌写入仓库或可同步配置。',
        code:'# Windows PowerShell\n$env:RECALLLEAF_API_URL = "'+origin+'"\n$env:RECALLLEAF_AGENT_TOKEN = "<粘贴创建助手时的一次性令牌>"\n\n# macOS / Linux\nexport RECALLLEAF_API_URL="'+origin+'"\nexport RECALLLEAF_AGENT_TOKEN="<粘贴创建助手时的一次性令牌>"'+installHint+probeHint
      };
    }
@@ -1969,7 +2709,7 @@
  }
  function renderThreadReaderBody(){
    if(!threadReaderContext)return;
-   const {threadKey,sourceFilter,data}=threadReaderContext;
+   const {threadKey,sourceFilter,data,serverQuery}=threadReaderContext;
    const records=data.records||[], gaps=data.gaps||[], conflicts=data.conflicts||[], allSources=data.all_sources||[];
    const body=$('threadBody'),toc=$('threadToc'),stat=$('threadMatchStat');
    clearNode(body);
@@ -1980,7 +2720,7 @@
      bar.append(element('span','同分组存在多个来源，仅按单来源独立浏览：','meta'));
      for(const src of allSources){
        const active=data.active_source&&data.active_source.source_name===src.source_name&&data.active_source.source_type===src.source_type&&(data.active_source.source_channel||'')===(src.source_channel||'')&&(data.active_source.source_conversation_ref||'')===(src.source_conversation_ref||'');
-       bar.append(button(sourceDescriptorLabel(src,showUnset)+'（'+text(src.record_count)+'）',()=>openThreadDialog(threadKey,src,0),active?'primary':'quiet'));
+       bar.append(button(sourceDescriptorLabel(src,showUnset)+'（'+text(src.record_count)+'）',()=>openThreadDialog(threadKey,src,0,serverQuery||'',false),active?'primary':'quiet'));
      }
      body.append(bar);
    }
@@ -1989,12 +2729,24 @@
      body.append(element('div','⚠ 跨来源隔离保护：同一 thread_key 命中多个独立来源，系统不会把不同平台/会话的记录混拼为一条时间序列。请点击上方具体来源分别回望。','gap-card'));
      return;
    }
-   const localTerms=parseSearchTerms($('threadLocalSearch')?.value||'');
-   const visibleRecords=localTerms.length?records.filter(r=>{
+   const inputVal=$('threadLocalSearch')?.value||'';
+   const localTerms=parseSearchTerms(inputVal);
+   const sameAsServer=!!serverQuery&&inputVal.trim().toLocaleLowerCase()===serverQuery.trim().toLocaleLowerCase();
+   const visibleRecords=(localTerms.length&&!sameAsServer)?records.filter(r=>{
      const hay=[r.title,r.body,r.occurred_at,r.provenance?.source_actor_alias].map(text).join('\n').toLocaleLowerCase();
      return localTerms.every(t=>hay.includes(t));
    }):records;
-   if(stat)stat.textContent=localTerms.length?('本页命中 '+visibleRecords.length+' / '+records.length+' 段'):('本页共 '+records.length+' 段');
+   const highlightTerms=localTerms.length?localTerms:parseSearchTerms(serverQuery||'');
+   if(stat){
+     if(serverQuery){
+       const matchedTotal=Number(data.matched_count??records.length);
+       stat.textContent=sameAsServer
+         ?('全会话命中 '+matchedTotal+' 段（本页 '+visibleRecords.length+' 段）')
+         :('全会话命中 '+matchedTotal+' 段 · 本页再筛出 '+visibleRecords.length+' 段');
+     }else{
+       stat.textContent=localTerms.length?('本页命中 '+visibleRecords.length+' / '+records.length+' 段（按回车搜全会话）'):('本页共 '+records.length+' 段');
+     }
+   }
    if(data.bookmark?.last_record_id){
      const bm=byId(state.records,data.bookmark.last_record_id);
      body.append(element('div','上次阅读书签：'+(bm?label(bm):data.bookmark.last_record_id)+'（保存于 '+stamp(data.bookmark.updated_at)+'）','bookmark-banner'));
@@ -2006,7 +2758,7 @@
      gapsBefore.get(g.before_record_id).push(g);
    }
    if(!visibleRecords.length){
-     empty(body,localTerms.length?'本页无匹配段落':'该分组下暂无记录',localTerms.length?'清空上方页内筛选词，或翻到上一页/下一页查找。':'可能已被删除、更改分组键或与所选来源不匹配。');
+     empty(body,(localTerms.length||serverQuery)?'没有匹配段落':'该分组下暂无记录',serverQuery?'点击「清除全会话搜索」返回完整连续会话。':localTerms.length?'按回车可搜索整条长会话，或清空筛选词查看本页全部段落。':'可能已被删除、更改分组键或与所选来源不匹配。');
      return;
    }
    const useToc=toc&&visibleRecords.length>=2;
@@ -2026,11 +2778,11 @@
      const isBookmarked=data.bookmark?.last_record_id===r.id;
      if(isBookmarked)card.classList.add('bookmarked');
      const h3=document.createElement('h3');
-     appendHighlightedText(h3,seqTag+label(r)+(isBookmarked?' [上次读到这里]':''),localTerms);
+     appendHighlightedText(h3,seqTag+label(r)+(isBookmarked?' [上次读到这里]':''),highlightTerms);
      card.append(h3);
      const metaParts=[r.occurred_at?'发生于 '+text(r.occurred_at):'',kindLabel(r.record_kind),r.provenance?.source_actor_alias?'角色 '+text(r.provenance.source_actor_alias):''].filter(Boolean);
      card.append(element('p',metaParts.join(' · '),'meta'));
-     addBody(card,r.body,false,localTerms);
+     addBody(card,r.body,false,highlightTerms);
      const rowBtns=element('div','','actions');
      rowBtns.append(button('书签标记到此处',()=>saveThreadBookmark(threadKey,r.id,data.active_source||sourceFilter)));
      if(r.evidence||r.attachment)rowBtns.append(button('核验原件',()=>{closeThreadDialog();openEvidenceVerify(r)}));
@@ -2046,13 +2798,15 @@
      }
    });
  }
- async function openThreadDialog(threadKey,sourceFilter=null,offset=0){
+ async function openThreadDialog(threadKey,sourceFilter=null,offset=0,serverQuery='',jumpToBookmark=false){
    if(!verified||busy||!token||!threadKey)return;
    setBusy(true);showNotice('');
    try{
      const limit=20;
-     threadPagerState={threadKey,sourceFilter,offset,limit};
+     const cleanQ=text(serverQuery).trim();
      const params=['thread_key='+encodeURIComponent(threadKey),'offset='+encodeURIComponent(String(offset)),'limit='+encodeURIComponent(String(limit))];
+     if(cleanQ)params.push('q='+encodeURIComponent(cleanQ));
+     if(jumpToBookmark&&!cleanQ)params.push('jump_to_bookmark=1');
      if(sourceFilter&&typeof sourceFilter==='object'){
        params.push('source_name='+encodeURIComponent(sourceFilter.source_name||''));
        params.push('source_type='+encodeURIComponent(sourceFilter.source_type||''));
@@ -2061,34 +2815,46 @@
      }
      const data=await api('/owner/thread?'+params.join('&'));
      const records=data.records||[], gaps=data.gaps||[], conflicts=data.conflicts||[];
-     const totalRecords=Number(data.total_records||records.length);
+     const effectiveOffset=Number(data.offset??offset);
+     const totalInSource=Number(data.total_in_source??data.total_records??records.length);
+     const pagedTotal=Number(data.matched_count??totalInSource);
+     threadPagerState={threadKey,sourceFilter:data.active_source||sourceFilter,offset:effectiveOffset,limit,query:cleanQ};
      const displayTitle=(records[0]?.title||text(data.thread_key||threadKey)).slice(0,40);
-     threadReaderContext={threadKey:data.thread_key||threadKey,sourceFilter,activeSource:data.active_source||sourceFilter,data,displayTitle};
+     threadReaderContext={threadKey:data.thread_key||threadKey,sourceFilter,activeSource:data.active_source||sourceFilter,data,displayTitle,serverQuery:cleanQ};
      $('threadHeading').textContent='连续会话回望 · '+text(data.thread_key||threadKey);
-     if($('threadLocalSearch'))$('threadLocalSearch').value='';
+     if($('threadLocalSearch'))$('threadLocalSearch').value=cleanQ;
+     if($('threadClearSearchBtn'))$('threadClearSearchBtn').hidden=!cleanQ;
      applyReaderFontSize(readerFontSize);
      updateThreadPinButton();
      const pager=$('threadPagerTop');
      clearNode(pager);pager.hidden=true;
      if(data.cross_source_conflict){
-       $('threadMeta').textContent='检测到跨来源同名分组（共 '+(data.sources||[]).length+' 个来源，合计 '+text(totalRecords)+' 条记录），已拒绝合并串档；请选择上方单一来源查看。';
+       $('threadMeta').textContent='检测到跨来源同名分组（共 '+(data.sources||[]).length+' 个来源，合计 '+text(data.total_records||0)+' 条记录），已拒绝合并串档；请选择上方单一来源查看。';
      }else{
        const srcNote=data.active_source?' · 当前来源：'+sourceDescriptorLabel(data.active_source):'';
        const conflictNote=conflicts.length?' · ⚠ '+conflicts.length+' 处同源冲突':'';
-       $('threadMeta').textContent='共 '+totalRecords+' 条记录（当前显示第 '+(offset+1)+'–'+(offset+records.length)+' 段）'+srcNote+(gaps.length?' · 检测到 '+gaps.length+' 处连续性缺口或节选标记':' · 连续序列完整')+conflictNote+'（仅本机机主可见，不自动开放给 Agent）';
-       if(totalRecords>limit){
+       const rangeTxt=records.length?('第 '+(effectiveOffset+1)+'–'+(effectiveOffset+records.length)+' 段'):'0 段';
+       const countPrefix=cleanQ
+         ?('全会话搜索「'+cleanQ+'」命中 '+pagedTotal+' / '+totalInSource+' 条（当前显示'+rangeTxt+'）')
+         :('共 '+totalInSource+' 条记录（当前显示'+rangeTxt+'）');
+       $('threadMeta').textContent=countPrefix+srcNote+(gaps.length?' · 检测到 '+gaps.length+' 处连续性缺口或节选标记':' · 连续序列完整')+conflictNote+'（仅本机机主可见，不自动开放给 Agent）';
+       if(pagedTotal>limit){
          pager.hidden=false;
-         pager.append(element('span','长会话分页：第 '+(Math.floor(offset/limit)+1)+' / '+Math.ceil(totalRecords/limit)+' 页','meta'));
+         pager.append(element('span','长会话分页：第 '+(Math.floor(effectiveOffset/limit)+1)+' / '+Math.ceil(pagedTotal/limit)+' 页','meta'));
          const pBtns=element('div','','inline-actions');
-         const prevB=button('上一页',()=>openThreadDialog(threadKey,sourceFilter,Math.max(0,offset-limit)));
-         prevB.disabled=offset<=0;
-         const nextB=button('下一页',()=>openThreadDialog(threadKey,sourceFilter,offset+limit));
-         nextB.disabled=offset+limit>=totalRecords;
+         const prevB=button('上一页',()=>openThreadDialog(threadKey,data.active_source||sourceFilter,Math.max(0,effectiveOffset-limit),cleanQ,false));
+         prevB.disabled=effectiveOffset<=0;
+         const nextB=button('下一页',()=>openThreadDialog(threadKey,data.active_source||sourceFilter,effectiveOffset+limit,cleanQ,false));
+         nextB.disabled=effectiveOffset+limit>=pagedTotal;
          pBtns.append(prevB,nextB);pager.append(pBtns);
        }
      }
      renderThreadReaderBody();
      if(!$('threadDialog').open)$('threadDialog').showModal();
+     if(jumpToBookmark){
+       const bmCard=$('threadBody')?.querySelector('.item.bookmarked');
+       if(bmCard)bmCard.scrollIntoView({behavior:'smooth',block:'start'});
+     }
    }catch(error){showNotice(friendlyError(error),true)}
    finally{setBusy(false)}
  }
@@ -2177,6 +2943,7 @@
    }
  }
  function selectNoteForHandoff(note){
+   selectView('bridge',{bridgeTab:'notes'});
    $('noteGrantNote').value=note.id;
    chosenNote={id:note.id,version:note.version,author_agent_id:note.author_agent_id};
    refreshNoteReaderOptions();
@@ -2312,18 +3079,24 @@
  }
  async function previewAgentHandoff(){
    const src=$('handoffSourceAgent')?.value,dst=$('handoffTargetAgent')?.value;
+   const includeNotes=!!$('handoffIncludeNotes')?.checked;
    if(!verified||busy||!token||!src||!dst||src===dst){
      showNotice('请先选择两位不同的助手（旧助手与目标新助手）。',true);return;
    }
    clearHandoffPreview();setBusy(true);showNotice('');
    try{
-     const res=await api('/owner/agents/handoff-grants',{source_agent_id:src,target_agent_id:dst,dry_run:true});
-     if(src!==$('handoffSourceAgent').value||dst!==$('handoffTargetAgent').value)return;
-     handoffPreview={src,dst,preview_id:res.preview_id,count:Number(res.created_count||0)};
+     const res=await api('/owner/agents/handoff-grants',{source_agent_id:src,target_agent_id:dst,include_notes:includeNotes,dry_run:true});
+     if(src!==$('handoffSourceAgent').value||dst!==$('handoffTargetAgent').value||includeNotes!==!!$('handoffIncludeNotes')?.checked)return;
+     const grantCount=Number(res.created_count||0);
+     const noteCount=Number(res.notes_created_count||0);
+     const totalCount=grantCount+noteCount;
+     handoffPreview={src,dst,includeNotes,preview_id:res.preview_id,count:grantCount,noteCount,totalCount};
      const box=$('handoffPreviewBox');
      if(box){
        clearNode(box);box.hidden=false;
-       box.append(element('strong','可交接摘要预览：拟新增 '+text(res.created_count||0)+' 条，跳过 '+text(res.skipped_count||0)+' 条'));
+       const summaryParts=['拟新增摘要 '+text(grantCount)+' 条（跳过 '+text(res.skipped_count||0)+' 条）'];
+       if(includeNotes)summaryParts.push('拟新增交接手记 '+text(noteCount)+' 条（跳过 '+text(res.notes_skipped_count||0)+' 条）');
+       box.append(element('strong','可交接范围预览：'+summaryParts.join('；')));
        const items=Array.isArray(res.items)?res.items:[];
        if(items.length){
          const ul=element('ul');
@@ -2341,23 +3114,45 @@
        }else{
          box.append(element('p','源助手当前没有可交接的有效摘要授权。','fine'));
        }
+       const noteItems=Array.isArray(res.note_items)?res.note_items:[];
+       if(includeNotes){
+         box.append(element('strong','跨 Agent 交接手记预览：'));
+         if(noteItems.length){
+           const nul=element('ul');
+           for(const ni of noteItems){
+             const li=element('li');
+             const st=ni.status==='would_create'?'可交接':'跳过（'+text(ni.reason||'不适用')+'）';
+             li.append(element('strong','['+noteTypeLabel(ni.note_type)+'] '+text(ni.title||ni.note_id)+'（v'+text(ni.note_version)+'） · '+st));
+             if(ni.status==='would_create'){
+               li.append(element('p',text(ni.excerpt),'body'));
+               li.append(element('p',(ni.include_in_brief?'写入目标启动简报':'按需交接')+(ni.expires_at?' · 到期 '+stamp(ni.expires_at):' · 按手记版本锁定'),'fine'));
+             }
+             nul.append(li);
+           }
+           box.append(nul);
+         }else{
+           box.append(element('p','源助手当前没有可交接的有效手记或「交接备忘」。','fine'));
+         }
+       }
      }
-     showNotice('已完成交接预览：可为新助手新增 '+text(res.created_count||0)+' 条摘要授权，跳过 '+text(res.skipped_count||0)+' 条（绝不复制旧令牌）。');
+     showNotice('已完成交接预览：可为新助手新增 '+text(grantCount)+' 条摘要'+(includeNotes?('、'+text(noteCount)+' 条交接手记'):'')+'（绝不复制旧令牌）。');
    }catch(error){showNotice(friendlyError(error),true)}
    finally{setBusy(false)}
  }
  async function applyAgentHandoff(){
    const src=$('handoffSourceAgent')?.value,dst=$('handoffTargetAgent')?.value,preview=handoffPreview;
-   if(!verified||busy||!token||!src||!dst||src===dst||!preview||!preview.preview_id||!preview.count||preview.src!==src||preview.dst!==dst){
-     showNotice('请先预览实际可交接的摘要，并核对范围。',true);return;
+   const includeNotes=!!$('handoffIncludeNotes')?.checked;
+   if(!verified||busy||!token||!src||!dst||src===dst||!preview||!preview.preview_id||!preview.totalCount||preview.src!==src||preview.dst!==dst||preview.includeNotes!==includeNotes){
+     showNotice('请先预览实际可交接的范围，并核对摘要与手记清单。',true);return;
    }
    const srcName=agentName(src),dstName=agentName(dst);
    const dstAgent=byId(state.agents,dst);
-   const cloudWarn=dstAgent&&dstAgent.trust_zone!=='local_stdio'?'\n⚠ 目标助手属于「'+zoneLabel(dstAgent.trust_zone)+'」，发送后的摘要可能进入云端上下文。':'';
-   if(!await confirmAction('确认换 AI 交接摘要范围？','即将把刚才预览的 '+preview.count+' 条摘要授权从「'+srcName+'」交接到「'+dstName+'」。\n• 绝不复制旧令牌，不会自动开放敏感保护或显式拒绝的记录。\n• 原助手授权保持不变，如需停用旧助手请单独撤回。'+cloudWarn,'确认交接'))return;
+   const cloudWarn=dstAgent&&dstAgent.trust_zone!=='local_stdio'?'\n⚠ 目标助手属于「'+zoneLabel(dstAgent.trust_zone)+'」，发送后的内容可能进入云端上下文。':'';
+   const scopeSummary=preview.count+' 条摘要授权'+(preview.includeNotes?('与 '+preview.noteCount+' 条交接手记'):'');
+   if(!await confirmAction('确认换 AI 交接范围？','即将把刚才预览的 '+scopeSummary+' 从「'+srcName+'」交接到「'+dstName+'」。\n• 绝不复制旧令牌，严格遵守单条敏感保护、显式拒绝与目标助手通道的长期隐私规则。\n• 原助手授权保持不变，如需停用旧助手请单独撤回。'+cloudWarn,'确认交接'))return;
    if(preview!==handoffPreview)return;
    clearHandoffPreview();
-   await mutate('/owner/agents/handoff-grants',{source_agent_id:src,target_agent_id:dst,dry_run:false,preview_id:preview.preview_id},res=>'已完成换 AI 交接：为「'+dstName+'」新增 '+text(res?.created_count||0)+' 条摘要授权，跳过 '+text(res?.skipped_count||0)+' 条。');
+   await mutate('/owner/agents/handoff-grants',{source_agent_id:src,target_agent_id:dst,include_notes:preview.includeNotes,dry_run:false,preview_id:preview.preview_id},res=>'已完成换 AI 交接：为「'+dstName+'」新增 '+text(res?.created_count||0)+' 条摘要授权'+(preview.includeNotes?('、'+text(res?.notes_created_count||0)+' 条交接手记'):'')+'（跳过摘要 '+text(res?.skipped_count||0)+' 条）。');
  }
  function applyGrantPreset(preset){
    const presets={
@@ -2609,7 +3404,12 @@
  applyTheme('system');
 
  for(const node of document.querySelectorAll('[data-view]'))node.addEventListener('click',event=>{
-   event.preventDefault();selectView(node.dataset.view);
+   event.preventDefault();
+   selectView(node.dataset.view,{
+     bridgeTab:node.dataset.bridgeTarget||undefined,
+     settingsTab:node.dataset.settingsTarget||undefined,
+     memoriesTab:node.dataset.memoriesTarget||undefined
+   });
  });
  for(const node of document.querySelectorAll('[data-grant-preset]'))node.addEventListener('click',()=>{
    applyGrantPreset(node.dataset.grantPreset);
@@ -2621,33 +3421,38 @@
  if($('clearDemoBtn'))$('clearDemoBtn').addEventListener('click',clearDemoArchive);
  if($('clearDemoArchiveBtn'))$('clearDemoArchiveBtn').addEventListener('click',clearDemoArchive);
  if($('continueReadingBtn'))$('continueReadingBtn').addEventListener('click',()=>{
-   if(continueReadingTarget)openThreadDialog(continueReadingTarget.threadKey,continueReadingTarget.sourceFilter,0);
+   if(continueReadingTarget)openThreadDialog(continueReadingTarget.threadKey,continueReadingTarget.sourceFilter,0,'',!!continueReadingTarget.hasBookmark);
  });
  for(const chip of document.querySelectorAll('[data-archive-chip]'))chip.addEventListener('click',()=>{
    threadsViewMode=false;$('toggleThreadsView').textContent='连续会话目录';
    $('archiveFilter').value=chip.dataset.archiveChip;
+   recordPageLimit=40;
    renderRecords();setBusy(busy);
  });
  if($('clearArchiveSearch'))$('clearArchiveSearch').addEventListener('click',()=>{
-   $('search').value='';$('archiveFilter').value='all';$('archiveFolderFilter').value='all';activeBatchFilter=null;
+   $('search').value='';$('archiveFilter').value='all';$('archiveFolderFilter').value='all';activeBatchFilter=null;libraryCategoryFilter=null;
+   recordPageLimit=40;
    renderRecords();setBusy(busy);
  });
  $('confirmAllPending').addEventListener('click',confirmAllPendingReview);
- $('clearBatchFilter').addEventListener('click',()=>{activeBatchFilter=null;renderRecords();setBusy(busy)});
+ $('clearBatchFilter').addEventListener('click',()=>{activeBatchFilter=null;recordPageLimit=40;renderRecords();setBusy(busy)});
  $('createSnapshotBtn').addEventListener('click',createManualSnapshot);
  $('dismissOnboarding').addEventListener('click',async()=>{
    onboardingDismissed=true;renderOnboarding();
    if(verified&&token&&!busy){try{await api('/owner/ui/preferences',{onboarding_dismissed:true})}catch{}}
  });
  $('goStepRecord').addEventListener('click',()=>{selectView('home');$('newTitle').focus()});
- $('goStepAgent').addEventListener('click',()=>{selectView('bridge');$('agentName').focus()});
- $('goStepGrant').addEventListener('click',()=>{selectView('bridge');$('grantCreateSection').scrollIntoView({behavior:'smooth',block:'start'});$('grantAgent').focus()});
+ $('goStepAgent').addEventListener('click',()=>{selectView('bridge',{bridgeTab:'agents'});$('agentName').focus()});
+ $('goStepGrant').addEventListener('click',()=>{selectView('bridge',{bridgeTab:'grants'});$('grantCreateSection').scrollIntoView({behavior:'smooth',block:'start'});$('grantAgent').focus()});
  $('fillToday').addEventListener('click',()=>{$('newOccurred').value=todayIso();$('newOccurred').focus()});
  $('copyImportSchema').addEventListener('click',()=>copyText($('importSchemaSample').textContent,'标准 JSON 示例已复制，可直接发给你的 Agent 按此格式整理。'));
  $('refresh').addEventListener('click',reload);$('lock').addEventListener('click',lock);
- $('search').addEventListener('input',()=>{renderRecords();setBusy(busy)});
- $('archiveFilter').addEventListener('change',()=>{renderRecords();setBusy(busy)});
- $('archiveFolderFilter').addEventListener('change',()=>{renderRecords();setBusy(busy)});
+ $('search').addEventListener('input',()=>{
+   if(searchDebounceTimer)clearTimeout(searchDebounceTimer);
+   searchDebounceTimer=setTimeout(()=>{searchDebounceTimer=null;recordPageLimit=40;renderRecords();setBusy(busy)},120);
+ });
+ $('archiveFilter').addEventListener('change',()=>{recordPageLimit=40;renderRecords();setBusy(busy)});
+ $('archiveFolderFilter').addEventListener('change',()=>{recordPageLimit=40;renderRecords();setBusy(busy)});
  $('noteSearch').addEventListener('input',()=>{renderNotes();setBusy(busy)});
  $('noteFilterType').addEventListener('change',()=>{renderNotes();setBusy(busy)});
  $('noteFilterAuthor').addEventListener('change',()=>{renderNotes();setBusy(busy)});
@@ -2916,15 +3721,39 @@
    dropzone.addEventListener('click',()=>{if($('importFile'))$('importFile').click()});
    dropzone.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();if($('importFile'))$('importFile').click()}});
  }
- window.addEventListener('dragover',ev=>{if(ev.dataTransfer?.types&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
- window.addEventListener('drop',ev=>{if(ev.dataTransfer?.types&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
+ window.addEventListener('dragover',ev=>{
+   if(ev.dataTransfer?.types&&[...ev.dataTransfer.types].includes('Files')){
+     ev.preventDefault();
+     if(view==='archive'&&$('importDrawer')&&$('importDrawer').hidden){
+       setImportDrawerOpen(true);
+       $('importDrawer').classList.add('drag-highlight');
+     }
+   }
+ });
+ window.addEventListener('drop',ev=>{
+   if(ev.dataTransfer?.types&&[...ev.dataTransfer.types].includes('Files')){
+     ev.preventDefault();
+     if($('importDrawer'))$('importDrawer').classList.remove('drag-highlight');
+   }
+ });
  if($('copyAgentOrganizePrompt'))$('copyAgentOrganizePrompt').addEventListener('click',()=>copyText(buildAgentOrganizePrompt(),'通用 AI 整理指令已复制。发给你自己的 AI 助手整理成标准 JSON（版本 1）后，再拖回这里预览导入。'));
  if($('dismissOsDropped'))$('dismissOsDropped').addEventListener('click',()=>{osDropNames=[];if($('osDroppedBanner'))$('osDroppedBanner').hidden=true});
  if(urlDesktopHint){window.addEventListener('focus',()=>consumeOsDroppedFiles(true));setInterval(()=>consumeOsDroppedFiles(true),4000)}
  if($('clearStagedFiles'))$('clearStagedFiles').addEventListener('click',()=>{stagedDropFiles=[];renderStagedFiles();setBusy(busy)});
  if($('importStagedBatch'))$('importStagedBatch').addEventListener('click',previewAndImportStagedFiles);
- if($('archiveSort'))$('archiveSort').addEventListener('change',()=>{renderRecords();setBusy(busy)});
+ if($('archiveSort'))$('archiveSort').addEventListener('change',()=>{recordPageLimit=40;renderRecords();setBusy(busy)});
  if($('threadLocalSearch'))$('threadLocalSearch').addEventListener('input',renderThreadReaderBody);
+ if($('threadToolbar'))$('threadToolbar').addEventListener('submit',ev=>{
+   ev.preventDefault();
+   if(!threadPagerState.threadKey)return;
+   const q=($('threadLocalSearch')?.value||'').trim();
+   openThreadDialog(threadPagerState.threadKey,threadPagerState.sourceFilter,0,q,false);
+ });
+ if($('threadClearSearchBtn'))$('threadClearSearchBtn').addEventListener('click',()=>{
+   if(!threadPagerState.threadKey)return;
+   if($('threadLocalSearch'))$('threadLocalSearch').value='';
+   openThreadDialog(threadPagerState.threadKey,threadPagerState.sourceFilter,0,'',false);
+ });
  if($('threadPinBookmark'))$('threadPinBookmark').addEventListener('click',toggleThreadPinBookmark);
  if($('threadFontToggle'))$('threadFontToggle').addEventListener('click',async()=>{
    const next=readerFontSize==='large'?'normal':'large';
@@ -2971,7 +3800,7 @@
      await runDesktopAction('launch_restore',{snapshot_id:targetSnap});
    }
  });
- for(const id of ['handoffSourceAgent','handoffTargetAgent']){
+ for(const id of ['handoffSourceAgent','handoffTargetAgent','handoffIncludeNotes']){
    if($(id))$(id).addEventListener('change',()=>{
      clearHandoffPreview();
      setBusy(busy);
@@ -2993,6 +3822,51 @@
    selectView('archive');
    if($('search')){$('search').focus();$('search').select()}
  });
+ // RecallLeaf 0.6.1 navigation, hero appearance, reader layers, and settings bindings
+ for(const btn of document.querySelectorAll('[data-bridge-tab]'))btn.addEventListener('click',()=>selectBridgeTab(btn.dataset.bridgeTab));
+ for(const btn of document.querySelectorAll('[data-memories-tab]'))btn.addEventListener('click',()=>selectMemoriesTab(btn.dataset.memoriesTab));
+ for(const btn of document.querySelectorAll('[data-settings-tab]'))btn.addEventListener('click',()=>selectSettingsTab(btn.dataset.settingsTab));
+ for(const btn of document.querySelectorAll('[data-reader-layer]'))btn.addEventListener('click',()=>setReaderLayer(btn.dataset.readerLayer));
+ for(const btn of document.querySelectorAll('[data-hero-scene]'))btn.addEventListener('click',()=>setHeroScene(btn.dataset.heroScene));
+ if($('heroQuickSceneBtn'))$('heroQuickSceneBtn').addEventListener('click',cycleHeroScene);
+ if($('backdropUploadBtn'))$('backdropUploadBtn').addEventListener('click',uploadCustomBackdrop);
+ if($('backdropClearBtn'))$('backdropClearBtn').addEventListener('click',clearCustomBackdrop);
+ if($('settingsThemeSelect'))$('settingsThemeSelect').addEventListener('change',async()=>{
+   const next=$('settingsThemeSelect').value;
+   applyTheme(next);
+   if(verified&&token&&!busy){try{await api('/owner/ui/preferences',{theme:next})}catch{}}
+ });
+ if($('homeQuickImportBtn'))$('homeQuickImportBtn').addEventListener('click',()=>selectView('archive',{openImport:true}));
+ if($('toggleImportDrawer'))$('toggleImportDrawer').addEventListener('click',()=>setImportDrawerOpen($('importDrawer')?.hidden));
+ if($('closeImportDrawer'))$('closeImportDrawer').addEventListener('click',()=>setImportDrawerOpen(false));
+ if($('readerMobileBack'))$('readerMobileBack').addEventListener('click',()=>{if($('librarySplit'))$('librarySplit').classList.remove('mobile-reading')});
+ if($('readerFontQuickBtn'))$('readerFontQuickBtn').addEventListener('click',async()=>{
+   const next=readerFontSize==='large'?'normal':'large';
+   applyReaderFontSize(next);
+   if(verified&&token&&!busy){
+     try{await api('/owner/ui/preferences',{reader_font_size:next});if(state.ui_preferences)state.ui_preferences.reader_font_size=next}catch{}
+   }
+ });
+ if($('memoriesContinueBtn'))$('memoriesContinueBtn').addEventListener('click',()=>{
+   if(continueReadingTarget)openThreadDialog(continueReadingTarget.threadKey,continueReadingTarget.sourceFilter,0,'',!!continueReadingTarget.hasBookmark);
+ });
+ if($('homeHealthRefreshBtn'))$('homeHealthRefreshBtn').addEventListener('click',()=>refreshSystemHealth(true));
+ if($('settingsHealthRefresh'))$('settingsHealthRefresh').addEventListener('click',()=>refreshSystemHealth(true));
+ for(const id of ['homeShowOnboardingBtn','settingsShowOnboardingBtn']){
+   if($(id))$(id).addEventListener('click',async()=>{
+     onboardingDismissed=false;renderOnboarding();selectView('home');
+     if(verified&&token&&!busy){try{await api('/owner/ui/preferences',{onboarding_dismissed:false})}catch{}}
+   });
+ }
+ if($('settingsLoadDemoBtn'))$('settingsLoadDemoBtn').addEventListener('click',async()=>{
+   await mutate('/owner/demo/load',{},res=>res?.already_loaded?'虚构示例档案已载入过，无需重复导入。':'已载入 '+text(res?.loaded||0)+' 条虚构「青杉手账」示例档案。');
+ });
+ if($('settingsClearDemoBtn'))$('settingsClearDemoBtn').addEventListener('click',clearDemoArchive);
+ if($('settingsCopyOrganizePrompt'))$('settingsCopyOrganizePrompt').addEventListener('click',()=>copyText(buildAgentOrganizePrompt(),'通用 AI 整理指令已复制。'));
+ selectBridgeTab('agents');
+ selectMemoriesTab('timeline');
+ selectSettingsTab('appearance');
+ setImportDrawerOpen(false);
  window.addEventListener('pagehide',()=>{if(token)lock()});
  window.addEventListener('pageshow',event=>{if(event.persisted)lock()});
  activate();

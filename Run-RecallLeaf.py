@@ -1,4 +1,4 @@
-"""Windows/source launcher for RecallLeaf 0.4.0 (Desktop Client + Lightweight Web + Restore Wizard).
+"""Windows/source launcher for RecallLeaf 0.6.1 (Desktop Client + Lightweight Web + Restore Wizard).
 
 Run from a fully extracted program folder. Isolated Python (`-I -S -B`) ignores
 user-global site packages; only this application folder is added to `sys.path`.
@@ -7,6 +7,13 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+for _stream in (sys.stdout, sys.stderr):
+    _reconf = getattr(_stream, "reconfigure", None)
+    if callable(_reconf):
+        try:
+            _reconf(encoding="utf-8", errors="replace")
+        except (OSError, ValueError, AttributeError):
+            pass
 
 if __name__ == "__main__":
     args = list(sys.argv[1:])

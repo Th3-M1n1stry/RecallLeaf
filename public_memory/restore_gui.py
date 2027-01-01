@@ -246,6 +246,13 @@ def run_gui(data_path: Path | None = None, preselect_snapshot_id: str | None = N
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(description="RecallLeaf graphical offline snapshot restore wizard.")
     parser.add_argument("--data", type=Path, default=None, help="Target SQLite archive path.")
     parser.add_argument("--snapshot-id", default=None, help="Optional snapshot ID to preselect.")

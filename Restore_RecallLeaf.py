@@ -112,6 +112,13 @@ def run_cli(data: Path | None = None, preselect_snapshot_id: str | None = None) 
 
 
 def run(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(description="续页 · 本机快照离线安全恢复向导")
     parser.add_argument("--data", type=Path, help="明确指定待恢复的本机档案")
     parser.add_argument("--snapshot-id", default=None, help="预选要恢复的快照编号")

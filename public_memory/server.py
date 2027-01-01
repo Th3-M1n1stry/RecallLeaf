@@ -20,7 +20,8 @@ import secrets
 import socket
 import subprocess
 import sys
-from threading import RLock, Thread
+from threading import Event, RLock, Thread
+import time
 from urllib.parse import parse_qs, quote, urlsplit
 import webbrowser
 
@@ -376,6 +377,61 @@ class MemoryHTTPServer(ThreadingHTTPServer):
         self.rate_limiter = SlidingWindowRateLimiter(window_seconds=60.0)
         self.desktop_hooks = dict(desktop_hooks) if isinstance(desktop_hooks, dict) else {}
         self._favicon_bytes = None
+        self._ticket_lock = RLock()
+        self._launch_tickets: dict[str, float] = {}
+        self._serving_active = False
+        self._serving_started = Event()
+        self._serving_done = Event()
+        self._serving_done.set()
+
+    def serve_forever(self, poll_interval: float = 0.5) -> None:
+        self._serving_done.clear()
+        self._serving_active = True
+        self._serving_started.set()
+        try:
+            super().serve_forever(poll_interval=poll_interval)
+        finally:
+            self._serving_active = False
+            self._serving_done.set()
+
+    def issue_launch_ticket(self, ttl_seconds: float = 30.0) -> str:
+        """Issue a single-use, short-lived loopback launch ticket so browser CLI args never carry owner_token."""
+        now = time.monotonic()
+        ttl = max(5.0, min(120.0, float(ttl_seconds)))
+        with self._ticket_lock:
+            expired = [k for k, exp in self._launch_tickets.items() if exp <= now]
+            for k in expired:
+                self._launch_tickets.pop(k, None)
+            if len(self._launch_tickets) >= 64:
+                oldest = sorted(self._launch_tickets.items(), key=lambda kv: kv[1])[:16]
+                for k, _ in oldest:
+                    self._launch_tickets.pop(k, None)
+            ticket = secrets.token_urlsafe(24)
+            self._launch_tickets[ticket] = now + ttl
+            return ticket
+
+    def redeem_launch_ticket(self, ticket: object) -> str | None:
+        """Atomically redeem a valid unexpired launch ticket for the live owner_token."""
+        if not isinstance(ticket, str) or not (16 <= len(ticket) <= 128):
+            return None
+        now = time.monotonic()
+        with self._ticket_lock:
+            expired = [k for k, exp in self._launch_tickets.items() if exp <= now]
+            for k in expired:
+                self._launch_tickets.pop(k, None)
+            matched = None
+            for candidate in list(self._launch_tickets.keys()):
+                if hmac.compare_digest(candidate, ticket):
+                    matched = candidate
+            if matched is None:
+                return None
+            self._launch_tickets.pop(matched, None)
+            return self.owner_token
+
+    def launch_url(self, *, desktop: bool = False) -> str:
+        ticket = self.issue_launch_ticket()
+        prefix = f"{self.base_url}/?desktop=1" if desktop else f"{self.base_url}/"
+        return f"{prefix}#ticket={ticket}"
 
     def favicon_bytes(self) -> bytes:
         if self._favicon_bytes is None:
@@ -457,7 +513,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
             "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         )
         self.end_headers()
@@ -584,26 +640,48 @@ class RequestHandler(BaseHTTPRequestHandler):
             uses_default_db = dbp.resolve() == default_database().resolve()
         except OSError:
             uses_default_db = False
+        records = s.list_records()
+        notes = s.list_notes()
+        note_grants = s.list_note_grants()
+        overrides = s.list_record_privacy_overrides()
+        threads = s.list_threads(preloaded_records=records)
+        snaps = list_snapshots(dbp, archive_id=aid)
+        desktop_info = self._desktop_info(include_paths=False)
+        health = s.system_health()
+        health["backups"] = {
+            "count": len(snaps),
+            "latest_id": snaps[0].get("id") if snaps else None,
+            "latest_created_at": snaps[0].get("created_at") if snaps else None,
+        }
+        health["desktop"] = desktop_info
         return {
-            "records": s.list_records(),
+            "records": records,
             "agents": s.list_agents(),
             "grants": s.list_grants(),
-            "notes": s.list_notes(),
-            "note_grants": s.list_note_grants(),
+            "notes": notes,
+            "note_grants": note_grants,
             "scoped_tokens": s.list_scoped_tokens(),
             "audit": s.audit_log(limit=100),
             "kill_switch": s.get_kill_switch(),
-            "snapshots": list_snapshots(dbp, archive_id=aid),
-            "source_conflicts": s.list_source_conflicts(),
+            "snapshots": snaps,
+            "source_conflicts": s.list_source_conflicts(preloaded_records=records),
             "privacy_rules": s.list_privacy_rules(),
-            "privacy_overrides": s.list_record_privacy_overrides(),
+            "privacy_overrides": overrides,
             "permission_presets": s.list_permission_presets(),
-            "privacy_overview": s.privacy_overview(),
-            "threads": s.list_threads(),
+            "privacy_overview": s.privacy_overview(preloaded_records=records),
+            "library_summary": s.library_summary(
+                preloaded_records=records,
+                preloaded_threads=threads,
+                preloaded_notes=notes,
+                preloaded_note_grants=note_grants,
+                preloaded_overrides=overrides,
+            ),
+            "system_health": health,
+            "threads": threads,
             "batch_privacy_ops": s.list_batch_privacy_ops(limit=15),
             "web_sync": s.get_web_sync_config(),
             "ui_preferences": s.get_ui_preferences(),
-            "desktop": self._desktop_info(include_paths=False),
+            "desktop": desktop_info,
             "runtime": {
                 "version": __version__,
                 "schema_version": SCHEMA_VERSION,
@@ -635,6 +713,13 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._headers(content_type, len(payload))
             self.wfile.write(payload)
             return None
+        m_att_preview = re.fullmatch(r"/owner/attachment/([a-zA-Z0-9_-]{1,100})/preview", route.path)
+        if m_att_preview and not route.query:
+            self._owner()
+            preview = s.get_attachment_preview(m_att_preview.group(1))
+            if preview is None:
+                raise NotFound
+            return preview
         m_attachment = re.fullmatch(r"/owner/attachment/([a-zA-Z0-9_-]{1,100})", route.path)
         if m_attachment and not route.query:
             self._owner()
@@ -645,6 +730,30 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._headers("application/octet-stream", len(item["data"]), item["filename"])
             self.wfile.write(item["data"])
             return None
+        if route.path == "/owner/ui/backdrop" and not route.query:
+            self._owner()
+            bd = s.get_custom_backdrop()
+            if bd is None:
+                raise NotFound
+            self.send_response(200)
+            self._headers(bd["media_type"], len(bd["data"]))
+            self.wfile.write(bd["data"])
+            return None
+        if route.path == "/owner/library/summary" and not route.query:
+            self._owner()
+            return s.library_summary()
+        if route.path == "/owner/system/health" and not route.query:
+            self._owner()
+            aid = s.get_archive_id()
+            snaps = list_snapshots(self.server.db_path, archive_id=aid)
+            health = s.system_health()
+            health["backups"] = {
+                "count": len(snaps),
+                "latest_id": snaps[0].get("id") if snaps else None,
+                "latest_created_at": snaps[0].get("created_at") if snaps else None,
+            }
+            health["desktop"] = self._desktop_info(include_paths=False)
+            return health
         if route.path == "/owner/state" and not route.query:
             self._owner()
             return self._state()
@@ -666,7 +775,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             return {"threads": s.list_threads()}
         if route.path == "/owner/thread":
             self._owner()
-            query = parse_qs(route.query, keep_blank_values=True, max_num_fields=8)
+            query = parse_qs(route.query, keep_blank_values=True, max_num_fields=10)
             allowed_keys = {
                 "thread_key",
                 "source_name",
@@ -675,11 +784,16 @@ class RequestHandler(BaseHTTPRequestHandler):
                 "source_conversation_ref",
                 "offset",
                 "limit",
+                "q",
+                "jump_to_bookmark",
             }
             if any(k not in allowed_keys or len(v) != 1 for k, v in query.items()) or "thread_key" not in query:
                 raise BadRequest("invalid query")
             offset = int(query["offset"][0]) if "offset" in query and query["offset"][0] != "" else 0
             limit = int(query["limit"][0]) if "limit" in query and query["limit"][0] != "" else None
+            jtb_raw = query.get("jump_to_bookmark", ["0"])[0].lower()
+            if jtb_raw not in ("0", "1", "true", "false", ""):
+                raise BadRequest("invalid jump_to_bookmark")
             return s.list_thread_records(
                 query["thread_key"][0],
                 source_name=query["source_name"][0] if "source_name" in query else None,
@@ -692,6 +806,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 ),
                 offset=offset,
                 limit=limit,
+                query=query.get("q", [""])[0],
+                jump_to_bookmark=jtb_raw in ("1", "true"),
             )
         if route.path == "/owner/records/revisions":
             self._owner()
@@ -889,14 +1005,20 @@ class RequestHandler(BaseHTTPRequestHandler):
             limit = int(query.get("limit", ["20"])[0])
             return {
                 "notes": s.agent_list_notes(
-                    token, scope=scope, note_type=note_type, query=q, limit=limit
+                    token,
+                    scope=scope,
+                    note_type=note_type,
+                    query=q,
+                    limit=limit,
+                    via_remote=False,
+                    via_mcp=False,
                 )
             }
         m_note = re.fullmatch(r"/v1/notes/item/([a-zA-Z0-9_-]{1,100})", route.path)
         if m_note and not route.query:
             token = self._agent()
             self._enforce_agent_rate_limit(token)
-            value = s.agent_read_note(token, m_note.group(1))
+            value = s.agent_read_note(token, m_note.group(1), via_remote=False, via_mcp=False)
             if value is None:
                 raise NotFound
             return value
@@ -935,6 +1057,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             ):
                 raise BadRequest("invalid import_files")
             return wake_fn(import_files=raw_files or [])
+        if route.path == "/owner/session/redeem":
+            b = self._body()
+            ticket = _string(b, "ticket")
+            token = self.server.redeem_launch_ticket(ticket)
+            if token is None:
+                s.record_security_event("owner.session.redeem", outcome="denied")
+                raise PermissionError("invalid or expired launch ticket")
+            s.record_security_event("owner.session.redeem", outcome="ok")
+            return {"owner_token": token}
         if route.path == "/mcp":
             try:
                 token = self._agent()
@@ -1397,8 +1528,21 @@ class RequestHandler(BaseHTTPRequestHandler):
                     onboarding_dismissed=b.get("onboarding_dismissed"),
                     close_behavior=_optional_string(b, "close_behavior"),
                     reader_font_size=_optional_string(b, "reader_font_size"),
+                    hero_scene=_optional_string(b, "hero_scene"),
                     reading_bookmarks=b.get("reading_bookmarks"),
                 )
+            case "/owner/ui/backdrop":
+                filename = _optional_string(b, "filename") or "backdrop"
+                raw_b64 = _string(b, "data_b64")
+                try:
+                    raw_bytes = base64.b64decode(raw_b64.encode("ascii"), validate=True)
+                except Exception as exc:
+                    raise BadRequest("invalid base64 image data") from exc
+                meta = s.set_custom_backdrop(filename, raw_bytes)
+                return {"ok": True, "custom_backdrop": meta, "preferences": s.get_ui_preferences()}
+            case "/owner/ui/backdrop/clear":
+                prefs = s.clear_custom_backdrop()
+                return {"ok": True, "preferences": prefs}
             case "/owner/desktop/action":
                 act = _string(b, "action")
                 hooks = getattr(self.server, "desktop_hooks", None) or {}
@@ -1423,6 +1567,9 @@ class RequestHandler(BaseHTTPRequestHandler):
                 dry_run = b.get("dry_run", False)
                 if type(dry_run) is not bool:
                     raise BadRequest("dry_run must be a boolean")
+                include_notes = b.get("include_notes", False)
+                if type(include_notes) is not bool:
+                    raise BadRequest("include_notes must be a boolean")
                 rec_ids = b.get("record_ids")
                 if rec_ids is not None and (
                     not isinstance(rec_ids, list)
@@ -1433,6 +1580,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                     _string(b, "source_agent_id"),
                     _string(b, "target_agent_id"),
                     record_ids=rec_ids,
+                    include_notes=include_notes,
                     dry_run=dry_run,
                     preview_id=b.get("preview_id"),
                 )
@@ -1557,7 +1705,7 @@ def _start_console_reopen_listener(server: MemoryHTTPServer):
             for line in sys.stdin:
                 cmd = line.strip().lower()
                 if cmd in ("o", "open"):
-                    if webbrowser.open(server.base_url + "/#" + server.owner_token):
+                    if webbrowser.open(server.launch_url(desktop=False)):
                         print("已重新打开本机管理页 / Reopened owner console in default browser.", flush=True)
                     else:
                         print("未能自动唤起默认浏览器，请检查系统默认浏览器设置。", flush=True)
@@ -1590,6 +1738,13 @@ def _start_console_reopen_listener(server: MemoryHTTPServer):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(description="Start local RecallLeaf (续页) memory service.")
     parser.add_argument(
         "--data",
@@ -1627,7 +1782,7 @@ def main(argv=None):
             sys.exit(2)
         raise
     with server:
-        if not options.no_browser and not webbrowser.open(server.base_url + "/#" + server.owner_token):
+        if not options.no_browser and not webbrowser.open(server.launch_url(desktop=False)):
             print("未能自动打开默认浏览器。请先设置系统默认浏览器，或在下方输入 o 回车重试。")
         print(f"续页 RecallLeaf {__version__} 本机服务已启动：{server.base_url}")
         print(f"本机档案位置：{options.data}")

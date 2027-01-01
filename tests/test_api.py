@@ -182,12 +182,12 @@ class LocalAPITest(unittest.TestCase):
         input_file.write_bytes(data)
         env = {**os.environ, "MNEMOSYNE_AGENT_TOKEN": agent["token"], "MNEMOSYNE_API_URL": self.server.base_url}
         cmd = [sys.executable, "-m", "public_memory.import_client", "--mode", "original", str(input_file)]
-        denied = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=20)
+        denied = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
         self.assertNotEqual(denied.returncode, 0)
         self.assertNotIn(agent["token"], denied.stdout + denied.stderr)
         self.assertNotIn(str(input_file), denied.stdout + denied.stderr)
         self.action("agents/import-permission", id=agent["id"], allowed=True)
-        result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=20)
+        result = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"imported": 1})
         self.assertNotIn(agent["token"], result.stdout + result.stderr)

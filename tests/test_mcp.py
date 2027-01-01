@@ -336,6 +336,38 @@ class RealAPI(unittest.TestCase):
         self.http.store.revoke(self.agent["id"],self.record_id)
         self.assertEqual(denied,call("memory_read",{"id":self.grant}))
 
+    @staticmethod
+    def _sdk_protocol_version(init_obj):
+        return getattr(init_obj, "protocol_version", getattr(init_obj, "protocolVersion", None))
+
+    @staticmethod
+    def _sdk_is_error(result_obj):
+        if hasattr(result_obj, "is_error"):
+            return bool(result_obj.is_error)
+        return bool(getattr(result_obj, "isError", False))
+
+    def test_sdk_field_compat_helpers_cover_v1_and_v2(self):
+        class _V1Init:
+            protocolVersion = "2025-03-26"
+
+        class _V2Init:
+            protocol_version = "2025-03-26"
+
+        class _V1Result:
+            isError = True
+
+        class _V2Result:
+            is_error = True
+
+        class _V2OkResult:
+            is_error = False
+
+        self.assertEqual(self._sdk_protocol_version(_V1Init()), "2025-03-26")
+        self.assertEqual(self._sdk_protocol_version(_V2Init()), "2025-03-26")
+        self.assertTrue(self._sdk_is_error(_V1Result()))
+        self.assertTrue(self._sdk_is_error(_V2Result()))
+        self.assertFalse(self._sdk_is_error(_V2OkResult()))
+
     @unittest.skipUnless(importlib.util.find_spec("mcp"),"optional official MCP Python SDK not installed")
     def test_official_sdk_over_real_backend(self):
         from mcp import ClientSession, StdioServerParameters
@@ -347,7 +379,7 @@ class RealAPI(unittest.TestCase):
             async with stdio_client(server) as (reader,writer):
                 async with ClientSession(reader,writer) as session:
                     init=await session.initialize()
-                    self.assertIn(init.protocolVersion,mcp.VERSIONS)
+                    self.assertIn(self._sdk_protocol_version(init),mcp.VERSIONS)
                     listed=await session.list_tools()
                     self.assertEqual(
                         {t.name for t in listed.tools},
@@ -363,27 +395,27 @@ class RealAPI(unittest.TestCase):
                         },
                     )
                     found=await session.call_tool("memory_search",{"query":"synthetic"})
-                    self.assertFalse(found.isError)
+                    self.assertFalse(self._sdk_is_error(found))
                     self.assertEqual(json.loads(found.content[0].text)["results"][0]["id"],self.grant)
                     read=await session.call_tool("memory_read",{"id":self.grant})
-                    self.assertFalse(read.isError)
+                    self.assertFalse(self._sdk_is_error(read))
                     missing=await session.call_tool("memory_read",{"id":self.forbidden})
-                    self.assertTrue(missing.isError)
+                    self.assertTrue(self._sdk_is_error(missing))
                     self.http.store.revoke(self.agent["id"],self.record_id)
                     revoked=await session.call_tool("memory_read",{"id":self.grant})
-                    self.assertTrue(revoked.isError)
+                    self.assertTrue(self._sdk_is_error(revoked))
                     payload={"filename":"sdk.txt","data_b64":base64.b64encode(b"sdk imported-only").decode(),"mode":"text"}
                     denied=await session.call_tool("memory_import",payload)
-                    self.assertTrue(denied.isError)
+                    self.assertTrue(self._sdk_is_error(denied))
                     self.permission(True)
                     imported=await session.call_tool("memory_import",payload)
-                    self.assertFalse(imported.isError)
+                    self.assertFalse(self._sdk_is_error(imported))
                     self.assertEqual(json.loads(imported.content[0].text),{"imported":1})
                     search=await session.call_tool("memory_search",{"query":"imported-only"})
-                    self.assertFalse(search.isError)
+                    self.assertFalse(self._sdk_is_error(search))
                     self.assertEqual(json.loads(search.content[0].text),{"results":[]})
                     self.permission(False)
-                    self.assertTrue((await session.call_tool("memory_import",payload)).isError)
+                    self.assertTrue(self._sdk_is_error(await session.call_tool("memory_import",payload)))
         asyncio.run(verify())
 
 

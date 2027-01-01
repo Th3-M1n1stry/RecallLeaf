@@ -1,6 +1,8 @@
+0.6.1 Beta public release / 0.6.1 Beta 公开版：独立 Windows 与 Edge 验收已完成，当前状态见 README；以下保留候选阶段的技术说明及历史测试边界。
+
 # Source provenance and release assets
 
-RecallLeaf 0.4.0 is distributed as an Apache-2.0 public beta. Read [LICENSE](../LICENSE), [NOTICE](../NOTICE) and the [current beta notes](../RELEASE-NOTES-0.4.0.md). No third-party Python runtime, VC++ DLL, owner archive, screenshot of a real account or previous private repository is included.
+RecallLeaf 0.6.1 is an Apache-2.0 internal verification candidate (not yet publicly released; latest public release remains `v0.4.0-beta`). Read [LICENSE](../LICENSE), [NOTICE](../NOTICE), and the [0.6.1 polish notes](../RELEASE-NOTES-0.6.1.md). No third-party Python runtime, VC++ DLL, owner archive, screenshot of a real account or previous private repository is included.
 
 The release source tree contains the application, configuration examples, project-authored documentation and artwork, and fictional fixtures. The source ZIP includes developer tests and maintenance tools. Windows-Light omits those two folders. Both packages contain the same application and guides.
 

@@ -260,6 +260,8 @@ class TestP1SafeRollback(unittest.TestCase):
                     env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=15,
                 )
                 self.assertNotEqual(proc.returncode, 0)
@@ -347,6 +349,8 @@ class TestP1SafeRollback(unittest.TestCase):
                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc.returncode, 1)
@@ -1007,6 +1011,8 @@ class TestP2HardeningAndUX(unittest.TestCase):
                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=15,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -1112,8 +1118,8 @@ class TestP2HardeningAndUX(unittest.TestCase):
             self.assertEqual(ver["locator_status"], "verified")
 
             # Verify version alignment & UI honesty invariants
-            self.assertEqual(public_memory.__version__, "0.4.0")
-            self.assertEqual(recallleaf.__version__, "0.4.0")
+            self.assertEqual(public_memory.__version__, "0.6.1")
+            self.assertEqual(recallleaf.__version__, "0.6.1")
             js = (REPO_ROOT / "public_memory" / "ui" / "app.js").read_text("utf-8")
             for needle in (
                 "bytes_only_verified",

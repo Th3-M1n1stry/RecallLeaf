@@ -156,6 +156,129 @@ def _focus_windows_app(pid: int) -> bool:
     return True
 
 
+def _post_close_windows_for_pid(pid: int) -> int:
+    """Send WM_CLOSE strictly to visible top-level windows owned by this isolated PID."""
+    handles = _windows_app_windows(pid)
+    if not handles:
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    u = ctypes.windll.user32
+    u.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+    u.PostMessageW.restype = wintypes.BOOL
+    closed = 0
+    wm_close = 0x0010
+    for hwnd in handles:
+        try:
+            if u.PostMessageW(hwnd, wm_close, 0, 0):
+                closed += 1
+        except Exception:
+            continue
+    return closed
+
+
+def _terminate_isolated_proc_tree_nt(pid: int) -> bool:
+    """Terminate strictly a tracked RecallLeaf isolated app PID and its child tree on Windows."""
+    if os.name != "nt" or not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        kwargs: dict = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "timeout": 4.0,
+        }
+        create_no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if create_no_window:
+            kwargs["creationflags"] = create_no_window
+        res = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], **kwargs)
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+def _parse_isolated_profile_pids_json(
+    raw_json: str,
+    profile_dir: Path | str,
+    session_tag: str | None = None,
+    *,
+    current_pid: int | None = None,
+) -> list[int]:
+    """Parse PowerShell Win32_Process JSON and return ONLY main PIDs using RecallLeaf's isolated profile."""
+    raw_str = str(profile_dir).strip()
+    if not raw_str:
+        return []
+    # Normalize Windows/POSIX separators case-insensitively without mangling Windows paths on POSIX test hosts
+    resolved_variants = {
+        raw_str.lower(),
+        raw_str.replace("/", "\\").lower(),
+        str(Path(raw_str).expanduser().absolute()).lower(),
+    }
+    if not any("desktop-profile" in v for v in resolved_variants):
+        return []
+    try:
+        data = json.loads(raw_json)
+    except Exception:
+        return []
+    tag_lc = (session_tag or "").lower()
+    self_pid = os.getpid() if current_pid is None else current_pid
+    rows = data if isinstance(data, list) else ([data] if isinstance(data, dict) else [])
+    pids: list[int] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cmd = str(row.get("CommandLine") or "").lower()
+        pid = row.get("ProcessId")
+        if not isinstance(pid, int) or pid <= 0 or pid == self_pid:
+            continue
+        # Must carry our exact isolated profile directory AND either our session tag or --app=
+        has_profile = any(
+            (f"--user-data-dir={v}" in cmd or f'--user-data-dir="{v}"' in cmd)
+            for v in resolved_variants
+            if "desktop-profile" in v
+        )
+        if not has_profile:
+            continue
+        if "--type=" in cmd:
+            # Skip child renderer/GPU helper processes; closing the main isolated browser PID closes them.
+            continue
+        if (tag_lc and f"--recallleaf-session-id={tag_lc}" in cmd) or "--app=" in cmd:
+            pids.append(pid)
+    return pids
+
+
+def _find_isolated_profile_pids_nt(profile_dir: Path, session_tag: str | None = None) -> list[int]:
+    """Locate ONLY isolated app browser PIDs launched with this exact RecallLeaf desktop-profile.
+
+    Never matches user's regular browser processes because regular Edge/Chrome never
+    carries RecallLeaf's dedicated `--user-data-dir=<profile_dir>` alongside `--app=`.
+    """
+    if os.name != "nt":
+        return []
+    resolved = str(Path(profile_dir).expanduser().absolute())
+    if not resolved or "desktop-profile" not in resolved.lower():
+        return []
+    # Use PowerShell CIM query only as a bounded fallback when the initial launcher forwarded & exited.
+    ps_script = (
+        "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\" "
+        "| Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"
+    )
+    try:
+        kwargs: dict = {"capture_output": True, "text": True, "timeout": 4.0}
+        create_no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if create_no_window:
+            kwargs["creationflags"] = create_no_window
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            **kwargs,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+    except Exception:
+        return []
+    return _parse_isolated_profile_pids_json(res.stdout, resolved, session_tag=session_tag)
+
+
 def has_pywebview() -> bool:
     return importlib.util.find_spec("webview") is not None
 
@@ -267,6 +390,11 @@ class DesktopAppSession:
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._window_proc: subprocess.Popen | None = None
+        self._app_procs: list[subprocess.Popen] = []
+        self._app_profile_dir: Path | None = None
+        self._app_session_tag = secrets.token_hex(8)
+        self._app_launched = False
+        self._window_close_lock = threading.Lock()
         self._webview_window = None
         self._staged_import_files: list[str] = _validate_import_file_paths(import_files or [])
         self.server: MemoryHTTPServer | None = None
@@ -277,16 +405,18 @@ class DesktopAppSession:
         self._window_started_at = 0.0
         self._browser_open_count = 0
         self._restore_handoff_cmd: list[str] | None = None
+        self._serving = False
+        self._http_thread: threading.Thread | None = None
 
     @property
     def desktop_url(self) -> str:
         assert self.server is not None
-        return f"{self.server.base_url}/?desktop=1#{self.server.owner_token}"
+        return self.server.launch_url(desktop=True)
 
     @property
     def web_url(self) -> str:
         assert self.server is not None
-        return f"{self.server.base_url}/#{self.server.owner_token}"
+        return self.server.launch_url(desktop=False)
 
     def close_behavior(self) -> str:
         if self.server is None:
@@ -349,12 +479,13 @@ class DesktopAppSession:
     def _status_snapshot(self) -> dict:
         if self.server is None:
             return {"records": 0, "grants": 0, "agents": 0, "paused": False}
-        s = self.server.store
+        with self.server.store_lock:
+            counts = self.server.store.quick_counts()
         return {
-            "records": len(s.list_records()),
-            "grants": len(s.list_grants()),
-            "agents": len([a for a in s.list_agents() if not a.get("revoked")]),
-            "paused": bool((s.get_kill_switch() or {}).get("paused", False)),
+            "records": counts["record_count"],
+            "grants": counts["grant_count"],
+            "agents": counts["active_agent_count"],
+            "paused": bool(counts["paused"]),
             "port": self.server.server_port,
         }
 
@@ -414,17 +545,26 @@ class DesktopAppSession:
                 return
             if self.window_backend == "app":
                 current = self._window_proc
-                if os.name == "nt" and current is not None and current.poll() is None:
-                    if _focus_windows_app(current.pid) or time.monotonic() - self._window_started_at < 4.0:
+                if current is not None and current.poll() is None:
+                    if os.name == "nt":
+                        if _focus_windows_app(current.pid) or time.monotonic() - self._window_started_at < 4.0:
+                            return
+                    elif time.monotonic() - self._window_started_at < 4.0:
                         return
                 browser = find_app_browser_executable()
                 if browser is not None:
                     profile_dir = self.db_path.parent / "desktop-profile"
-                    profile_dir.mkdir(parents=True, exist_ok=True)
+                    profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+                    if os.name != "nt":
+                        try:
+                            os.chmod(profile_dir, 0o700)
+                        except OSError:
+                            pass
                     args = [
                         str(browser),
                         f"--app={self.desktop_url}",
                         f"--user-data-dir={profile_dir}",
+                        f"--recallleaf-session-id={self._app_session_tag}",
                         "--window-size=1280,860",
                         "--no-first-run",
                         "--no-default-browser-check",
@@ -434,6 +574,9 @@ class DesktopAppSession:
                     ]
                     try:
                         proc = subprocess.Popen(args)
+                        self._app_profile_dir = profile_dir
+                        self._app_launched = True
+                        self._app_procs.append(proc)
                         # A live isolated browser may accept new-window requests through
                         # a short-lived forwarding process; keep its main PID in that case.
                         if current is not None and current.poll() is None and os.name == "nt":
@@ -594,30 +737,138 @@ class DesktopAppSession:
             except OSError:
                 pass
 
+    def close_app_window(
+        self,
+        *,
+        graceful_timeout: float = 2.0,
+        force_timeout: float = 1.5,
+    ) -> dict:
+        """Close ONLY RecallLeaf's own isolated app/webview window without touching user browsers."""
+        report = {
+            "webview_closed": False,
+            "closed_pids": [],
+            "terminated_pids": [],
+            "profile_fallback_pids": [],
+        }
+        with self._window_close_lock:
+            with self._lock:
+                wv = self._webview_window
+                self._webview_window = None
+                procs: list[subprocess.Popen] = []
+                seen_ids: set[int] = set()
+                for p in [self._window_proc, *self._app_procs]:
+                    if p is not None and id(p) not in seen_ids:
+                        seen_ids.add(id(p))
+                        procs.append(p)
+                self._window_proc = None
+                self._app_procs = []
+                profile_dir = self._app_profile_dir
+                app_launched = self._app_launched
+                session_tag = self._app_session_tag
+                self._app_launched = False
+
+            if wv is not None:
+                try:
+                    wv.destroy()
+                    report["webview_closed"] = True
+                except Exception:
+                    pass
+
+            handled_pids: set[int] = set()
+            for proc in procs:
+                pid = getattr(proc, "pid", None)
+                if isinstance(pid, int) and pid > 0:
+                    handled_pids.add(pid)
+                try:
+                    if proc.poll() is not None:
+                        continue
+                except Exception:
+                    continue
+                if os.name == "nt" and isinstance(pid, int) and pid > 0:
+                    if _post_close_windows_for_pid(pid) > 0:
+                        report["closed_pids"].append(pid)
+                    deadline = time.monotonic() + max(0.0, graceful_timeout)
+                    while proc.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.08)
+                if proc.poll() is None:
+                    try:
+                        proc.terminate()
+                        if isinstance(pid, int) and pid > 0:
+                            report["terminated_pids"].append(pid)
+                    except Exception:
+                        pass
+                    deadline = time.monotonic() + max(0.0, force_timeout)
+                    while proc.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.08)
+                if proc.poll() is None:
+                    if os.name == "nt" and isinstance(pid, int) and pid > 0:
+                        _terminate_isolated_proc_tree_nt(pid)
+                    try:
+                        if proc.poll() is None:
+                            proc.kill()
+                    except Exception:
+                        pass
+                    try:
+                        proc.wait(timeout=1.0)
+                    except Exception:
+                        pass
+
+            # Windows Edge/Chrome may forward `--app` to an existing isolated browser process
+            # sharing our dedicated `desktop-profile` directory while the child launcher exits early.
+            # Strictly inspect ONLY processes carrying our exact isolated profile directory.
+            if os.name == "nt" and app_launched and profile_dir is not None:
+                for orphan_pid in _find_isolated_profile_pids_nt(profile_dir, session_tag=session_tag):
+                    if orphan_pid in handled_pids:
+                        continue
+                    report["profile_fallback_pids"].append(orphan_pid)
+                    _post_close_windows_for_pid(orphan_pid)
+                if report["profile_fallback_pids"]:
+                    time.sleep(min(0.6, max(0.0, graceful_timeout)))
+                    for orphan_pid in _find_isolated_profile_pids_nt(profile_dir, session_tag=session_tag):
+                        if orphan_pid not in handled_pids:
+                            _terminate_isolated_proc_tree_nt(orphan_pid)
+        return report
+
     def request_quit(self) -> None:
         self._stop_event.set()
-        if self._webview_window is not None:
-            try:
-                self._webview_window.destroy()
-            except Exception:
-                pass
-        if self.server is not None:
-            threading.Thread(target=self.server.shutdown, daemon=True).start()
+        threading.Thread(
+            target=self.close_app_window,
+            name="recallleaf-window-close",
+            daemon=True,
+        ).start()
+        srv = self.server
+        if srv is not None and (self._serving or getattr(srv, "_serving_active", False)):
+            threading.Thread(target=srv.shutdown, daemon=True).start()
 
     def stop(self) -> None:
         self._stop_event.set()
+        self.close_app_window()
         if self.tray is not None:
             self.tray.stop()
-        if self.server is not None:
+        srv = self.server
+        http_thread = self._http_thread
+        self._http_thread = None
+        if srv is not None:
+            if self._serving or getattr(srv, "_serving_active", False):
+                try:
+                    srv.shutdown()
+                except Exception:
+                    pass
+                done_ev = getattr(srv, "_serving_done", None)
+                if done_ev is not None:
+                    done_ev.wait(timeout=3.0)
+            if (
+                http_thread is not None
+                and http_thread is not threading.current_thread()
+                and http_thread.is_alive()
+            ):
+                http_thread.join(timeout=3.0)
             try:
-                self.server.shutdown()
-            except Exception:
-                pass
-            try:
-                self.server.server_close()
+                srv.server_close()
             except Exception:
                 pass
             self.server = None
+            self._serving = False
         if self._instance_path is not None:
             try:
                 if self._instance_path.exists():
@@ -626,18 +877,40 @@ class DesktopAppSession:
                 pass
             self._instance_path = None
 
+    def _serve_http_forever(self, srv: MemoryHTTPServer) -> None:
+        self._serving = True
+        try:
+            srv.serve_forever()
+        finally:
+            self._serving = False
+
+    def start_http_thread(self) -> threading.Thread:
+        """Start the session HTTP loop on a managed daemon thread tracked for race-free shutdown."""
+        assert self.server is not None
+        srv = self.server
+        srv_thread = threading.Thread(
+            target=self._serve_http_forever,
+            args=(srv,),
+            name="recallleaf-desktop-http",
+            daemon=True,
+        )
+        self._http_thread = srv_thread
+        srv_thread.start()
+        started_ev = getattr(srv, "_serving_started", None)
+        if started_ev is not None:
+            started_ev.wait(timeout=2.0)
+        return srv_thread
+
     def run_forever(self) -> int:
         self.start_core()
         assert self.server is not None
-        srv_thread = threading.Thread(
-            target=self.server.serve_forever, name="recallleaf-desktop-http", daemon=True
-        )
-        srv_thread.start()
+        srv = self.server
+        self.start_http_thread()
         try:
             if self.window_backend == "webview":
                 return self._run_pywebview_loop()
             self.open_window()
-            print(f"续页 RecallLeaf {__version__} 桌面客户端已启动：{self.server.base_url}（模式：{self.window_backend}）")
+            print(f"续页 RecallLeaf {__version__} 桌面客户端已启动：{srv.base_url}（模式：{self.window_backend}）")
             print(f"本机档案位置：{self.db_path}")
             if self.tray and self.tray.running and self.tray.backend_name != "headless":
                 print("系统托盘图标已启用：关闭窗口将按你的设置最小化到托盘或彻底退出。")
@@ -697,6 +970,13 @@ class DesktopAppSession:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
     parser = argparse.ArgumentParser(description="Start RecallLeaf (续页) Desktop Client.")
     parser.add_argument(
         "--data",

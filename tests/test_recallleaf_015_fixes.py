@@ -149,7 +149,7 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
     # Fix 1 (P1): Exclusive loopback bind & 10013 friendly exit
     # ------------------------------------------------------------------
     def test_exclusive_bind_configures_windows_socket_option(self):
-        self.assertEqual(PUBLIC_VERSION, "0.4.0")
+        self.assertEqual(PUBLIC_VERSION, "0.6.1")
         self.assertEqual(MemoryHTTPServer.allow_reuse_address, os.name != "nt")
         self.assertEqual(CloudAgentGatewayServer.allow_reuse_address, os.name != "nt")
 
@@ -401,6 +401,8 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
                         env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
                         capture_output=True,
                         text=True,
+                        encoding="utf-8",
+                        errors="replace",
                         timeout=15,
                     )
                     self.assertEqual(help_proc.returncode, 0, help_proc.stderr)
@@ -413,6 +415,8 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
                         env=clean_env,
                         capture_output=True,
                         text=True,
+                        encoding="utf-8",
+                        errors="replace",
                         timeout=15,
                     )
                     self.assertEqual(chk_proc.returncode, 0, chk_proc.stderr)
@@ -448,13 +452,15 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
                         env=clean_env,
                         capture_output=True,
                         text=True,
+                        encoding="utf-8",
+                        errors="replace",
                         timeout=15,
                     )
                     self.assertEqual(mcp_proc.returncode, 0, mcp_proc.stderr)
                     responses = [json.loads(line) for line in mcp_proc.stdout.splitlines() if line.strip()]
                     self.assertEqual(len(responses), 3)
                     self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "recallleaf-public-memory")
-                    self.assertEqual(responses[0]["result"]["serverInfo"]["version"], "0.4.0")
+                    self.assertEqual(responses[0]["result"]["serverInfo"]["version"], "0.6.1")
                     self.assertEqual(len(responses[1]["result"]["tools"]), 8)
                     brief_text = responses[2]["result"]["content"][0]["text"]
                     self.assertIn("正在修补宋版书页", brief_text)
@@ -617,6 +623,8 @@ class TestRecallLeaf015Fixes(unittest.TestCase):
             env=clean_env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=15,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)

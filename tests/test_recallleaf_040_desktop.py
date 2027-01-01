@@ -121,14 +121,15 @@ class TestRecallLeaf040DesktopSessionAndEndpoints(unittest.TestCase):
             import_files=[str(self.dropped)],
         )
         self.session.start_core()
-        self.thread = threading.Thread(target=self.session.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.thread = self.session.start_http_thread()
         self.addCleanup(self._cleanup_session)
         self.port = self.session.server.server_port
         self.owner_hdr = {"X-Owner-Token": self.session.server.owner_token}
 
     def _cleanup_session(self):
         self.session.stop()
+        if self.thread.is_alive():
+            self.thread.join(timeout=3.0)
 
     def test_desktop_state_hides_paths_favicon_and_wake_security(self):
         # 1. Desktop HTML entry & favicon.ico
@@ -489,8 +490,8 @@ class TestRecallLeaf040CompatRestoreAndCleanRoom(unittest.TestCase):
             self.assertTrue(restore_gui.is_valid_confirmation("  RESTORE  "))
 
     def test_040_ui_cleanroom_security_and_launcher_invariants(self):
-        self.assertEqual(public_memory.__version__, "0.4.0")
-        self.assertEqual(recallleaf.__version__, "0.4.0")
+        self.assertEqual(public_memory.__version__, "0.6.1")
+        self.assertEqual(recallleaf.__version__, "0.6.1")
 
         ui_dir = REPO_ROOT / "public_memory" / "ui"
         html = (ui_dir / "index.html").read_text("utf-8")

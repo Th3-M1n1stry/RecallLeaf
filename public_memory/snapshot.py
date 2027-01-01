@@ -1105,7 +1105,19 @@ def _default_db_path() -> Path:
     return default_database()
 
 
+def _configure_utf8_stdio() -> None:
+    """Ensure CLI stdout/stderr emit UTF-8 even on Windows pipes when PYTHONUTF8 is unset."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
+
+
 def main(argv=None) -> int:
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(
         description="RecallLeaf (续页) local SQLite snapshot & safe rollback utility."
     )
